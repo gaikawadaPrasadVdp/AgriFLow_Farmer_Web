@@ -1,0 +1,302 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { transactionService } from '@/services';
+import { TransactionOut } from '@/types';
+import {
+  Card,
+  Button,
+  Badge,
+  Input,
+  Skeleton,
+  TableSkeleton,
+  Alert,
+  PaginationBar,
+  SortableTh,
+} from '@/components/ui';
+import { formatCurrency, formatDateTime, parseApiError, safeArray } from '@/lib/utils';
+import { ReceiptText, ArrowDownLeft, ArrowUpRight, RefreshCw, Search } from 'lucide-react';
+
+export default function FarmerTransactionsPage() {
+  const [transactions, setTransactions] = useState<TransactionOut[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Filters, sorting, pagination
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [search, setSearch] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [sortBy, setSortBy] = useState('created_at');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
+
+  const fetchTransactions = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await transactionService.getTransactions({
+        page,
+        pageSize,
+        fromDate: fromDate || undefined,
+        toDate: toDate || undefined,
+        search,
+        sortBy,
+        sortOrder,
+      });
+      setTransactions(safeArray(res.data));
+      setTotal(res.pagination?.total || 0);
+      setTotalPages(res.pagination?.total_pages || 1);
+    } catch (err: unknown) {
+      setError(parseApiError(err) || 'Unable to fetch transaction ledger.');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, pageSize, fromDate, toDate, search, sortBy, sortOrder]);
+
+  useEffect(() => {
+    fetchTransactions();
+  }, [fetchTransactions]);
+
+  const handleSort = (col: string) => {
+    if (sortBy === col) {
+      setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(col);
+      setSortOrder('desc');
+    }
+    setPage(1);
+  };
+
+  const pageInflow = transactions
+    .filter((t) => t.direction === 'credit')
+    .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+
+  const pageOutflow = transactions
+    .filter((t) => t.direction === 'debit')
+    .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+
+  return (
+    <div className="space-y-6 animate-fadeIn">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
+            <ReceiptText className="w-7 h-7 text-emerald-600" />
+            Financial Ledger & Payouts
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500">
+            Official record of grain sale settlements (credits), seed purchases (debits), and invoice numbers.
+          </p>
+        </div>
+
+        <Button
+          variant="outline"
+          size="md"
+          onClick={fetchTransactions}
+          isLoading={loading}
+          leftIcon={<RefreshCw className="w-4 h-4" />}
+        >
+          Refresh Ledger
+        </Button>
+      </div>
+
+      {error && <Alert variant="error" onDismiss={() => setError(null)}>{error}</Alert>}
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <Card className="p-6">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
+            Credits Shown (Inflow)
+          </span>
+          <div className="text-3xl font-black text-emerald-700 mt-2 flex items-center gap-2">
+            <ArrowDownLeft className="w-6 h-6 text-emerald-600" />
+            {loading ? <Skeleton className="h-8 w-28" /> : formatCurrency(pageInflow)}
+          </div>
+          <p className="text-xs text-slate-400 mt-1">Grain sales proceeds on current view</p>
+        </Card>
+
+        <Card className="p-6">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
+            Debits Shown (Outflow)
+          </span>
+          <div className="text-3xl font-black text-slate-900 mt-2 flex items-center gap-2">
+            <ArrowUpRight className="w-6 h-6 text-slate-400" />
+            {loading ? <Skeleton className="h-8 w-28" /> : formatCurrency(pageOutflow)}
+          </div>
+          <p className="text-xs text-slate-400 mt-1">Seed & input purchases on current view</p>
+        </Card>
+
+        <Card className="p-6">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
+            Net Shown Balance
+          </span>
+          <div className="text-3xl font-black text-brand-700 mt-2">
+            {loading ? <Skeleton className="h-8 w-28" /> : formatCurrency(pageInflow - pageOutflow)}
+          </div>
+          <p className="text-xs text-slate-400 mt-1">Total records matching filters: {total}</p>
+        </Card>
+      </div>
+
+      {/* Filters Toolbar */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-end justify-between">
+        <div className="w-full md:w-72">
+          <Input
+            placeholder="Search invoice, txn ID, description..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            leftIcon={<Search className="w-4 h-4" />}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-end gap-3">
+          <Input
+            label="From Date"
+            type="date"
+            value={fromDate}
+            onChange={(e) => {
+              setFromDate(e.target.value);
+              setPage(1);
+            }}
+          />
+          <Input
+            label="To Date"
+            type="date"
+            min={fromDate || undefined}
+            value={toDate}
+            onChange={(e) => {
+              setToDate(e.target.value);
+              setPage(1);
+            }}
+          />
+          {(search || fromDate || toDate) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch('');
+                setFromDate('');
+                setToDate('');
+                setPage(1);
+              }}
+            >
+              Clear
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Transactions Table */}
+      {loading && transactions.length === 0 ? (
+        <TableSkeleton rows={5} />
+      ) : transactions.length === 0 ? (
+        <Card className="p-12 text-center space-y-3">
+          <ReceiptText className="w-12 h-12 text-slate-300 mx-auto" />
+          <h3 className="font-bold text-slate-800">No Transactions Recorded</h3>
+          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            Seed purchases and approved grain sale payouts will appear here automatically.
+          </p>
+        </Card>
+      ) : (
+        <div className="overflow-hidden bg-white rounded-2xl border border-slate-200 shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm text-slate-700">
+              <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-6 py-4">Invoice / Reference</th>
+                  <th className="px-6 py-4">Description</th>
+                  <SortableTh
+                    label="Date & Time"
+                    column="created_at"
+                    currentSort={sortBy}
+                    currentOrder={sortOrder}
+                    onSort={handleSort}
+                  />
+                  <SortableTh
+                    label="Amount"
+                    column="amount"
+                    currentSort={sortBy}
+                    currentOrder={sortOrder}
+                    onSort={handleSort}
+                  />
+                  <SortableTh
+                    label="Status"
+                    column="status"
+                    currentSort={sortBy}
+                    currentOrder={sortOrder}
+                    onSort={handleSort}
+                  />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {transactions.map((t) => {
+                  const isCredit = t.direction === 'credit';
+                  return (
+                    <tr key={t.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="px-6 py-4">
+                        <span className="font-bold text-xs text-slate-900 block">
+                          {t.invoice_number || t.transaction_id || `#${t.id.slice(0, 8)}`}
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {t.reference_type.replace('_', ' ')}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 font-medium text-slate-800">
+                        {t.description || `${t.reference_type} transaction`}
+                      </td>
+                      <td className="px-6 py-4 text-xs text-slate-500">
+                        {formatDateTime(t.created_at)}
+                      </td>
+                      <td className="px-6 py-4">
+                        <span
+                          className={`font-black text-base flex items-center gap-1 ${
+                            isCredit ? 'text-emerald-700' : 'text-slate-900'
+                          }`}
+                        >
+                          {isCredit ? '+' : '-'}
+                          {formatCurrency(t.amount)}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <Badge
+                          variant={
+                            t.status === 'completed'
+                              ? 'success'
+                              : t.status === 'failed'
+                              ? 'error'
+                              : 'warning'
+                          }
+                          size="sm"
+                        >
+                          {t.status}
+                        </Badge>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <PaginationBar
+            page={page}
+            pageSize={pageSize}
+            total={total}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            onPageSizeChange={(sz) => {
+              setPageSize(sz);
+              setPage(1);
+            }}
+            isFetching={loading}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
