@@ -3,8 +3,19 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-const TEST_PHONE = process.env.E2E_FARMER_PHONE || '9900112233';
-const TEST_PASSWORD = process.env.E2E_FARMER_PASSWORD || 'Farmer@1234';
+if (!process.env.E2E_FARMER_PHONE || !process.env.E2E_FARMER_PASSWORD) {
+  console.error('Error: E2E_FARMER_PHONE and E2E_FARMER_PASSWORD must be set.');
+  process.exit(1);
+}
+
+const TEST_PHONE = process.env.E2E_FARMER_PHONE;
+const TEST_PASSWORD = process.env.E2E_FARMER_PASSWORD;
+
+// Optional sanity check: ensure we are not pointing at production
+if (process.env.PLAYWRIGHT_BASE_URL?.includes('com/api/v1')) {
+  console.error('Error: PLAYWRIGHT_BASE_URL appears to point to production API. Tests aborted.');
+  process.exit(1);
+}
 
 function attachErrorCollector(page: Page) {
   const pageErrors: string[] = [];
@@ -86,9 +97,7 @@ test.describe('AgriFlow Farmer Portal — Full-Stack E2E Verification', () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test('Authenticated end-to-end journey: login, crops CRUD, grain sales estimator, warehouses vehicle booking, transactions filter, extended KYC & settings', async ({
-    page,
-  }) => {
+  test('Authenticated end-to-end journey: login, crops CRUD, grain sales estimator, warehouses vehicle booking, transactions filter, extended KYC & settings', async ({ page }) => {
     const { pageErrors, consoleErrors } = attachErrorCollector(page);
 
     // 1. Negative login test (wrong password)

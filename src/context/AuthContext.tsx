@@ -6,14 +6,10 @@ import {
   FarmerUser,
   FarmerProfileOut,
   FarmerLoginRequest,
-  FarmerLoginResponse,
 } from '@/types';
 import {
   authService,
   farmerService,
-  getStoredToken,
-  getStoredRefreshToken,
-  setStoredTokens,
   clearStoredAuth,
   TOKEN_KEY,
   USER_KEY,
@@ -39,45 +35,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<FarmerProfileOut | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Initialize session from localStorage and verify farmer credentials
+  // Initialize session: check for active session via backend
   const initAuth = useCallback(async () => {
+    setIsLoading(true);
     try {
-      const token = getStoredToken();
-      if (!token) {
-        setIsLoading(false);
-        return;
-      }
-
-      // Restore cached user and profile if present
-      const cachedUser = localStorage.getItem(USER_KEY);
-      const cachedProfile = localStorage.getItem(PROFILE_KEY);
-
-      if (cachedUser) {
-        try {
-          const parsedUser = JSON.parse(cachedUser);
-          if (parsedUser.role && parsedUser.role !== 'farmer') {
-            clearStoredAuth();
-            setUser(null);
-            setProfile(null);
-            setIsLoading(false);
-            return;
-          }
-          setUser(parsedUser);
-        } catch {}
-      }
-
-      if (cachedProfile) {
-        try {
-          setProfile(JSON.parse(cachedProfile));
-        } catch {}
-      }
-
-      // Fetch fresh profile from backend
+      // Verify if user is authenticated via backend (no token needed, cookie handles it)
       try {
         const res = await farmerService.getProfile();
         if (res.data) {
-          setProfile(res.data);
-          const reconstructedUser: FarmerUser = {
+          const farmerUser: FarmerUser = {
             id: res.data.farmer_id,
             name: res.data.name,
             phone: res.data.phone,
@@ -85,16 +51,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             role: 'farmer',
             status: (res.data.status as any) || 'active',
           };
-          setUser((currentUser) => {
-            if (!currentUser) {
-              localStorage.setItem(USER_KEY, JSON.stringify(reconstructedUser));
-              return reconstructedUser;
-            }
-            return currentUser;
-          });
+          setUser(farmerUser);
+          setProfile(res.data);
+          return;
         }
       } catch (err: any) {
-        // If 401, apiClient will handle refresh or token was invalid
+        // If 401, session is invalid; clear any stale state
         if (err.response?.status === 401) {
           clearStoredAuth();
           setUser(null);
@@ -119,19 +81,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await authService.login(credentials);
       const data = res.data;
 
-      if (!data.access_token) {
-        throw new Error('No access token returned by server.');
-      }
-
-      // Verify Farmer role
-      if (data.user && data.user.role && data.user.role !== 'farmer') {
+      // Verify farmer role
+      if (!data.user || data.user.role !== 'farmer') {
         throw new Error(
-          'Access Denied: This portal is exclusively for registered Farmers. Admin and Manager access is restricted.'
+          'Access Denied: This portal is exclusively for registered Farmers.'
         );
       }
 
-      setStoredTokens(data.access_token, data.refresh_token);
-
+      // Set user and profile in context (no localStorage)
       const farmerUser: FarmerUser = data.user || {
         id: data.farmer_profile?.farmer_id || '',
         name: data.farmer_profile?.name || 'Farmer',
@@ -142,23 +99,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
 
       setUser(farmerUser);
-      localStorage.setItem(USER_KEY, JSON.stringify(farmerUser));
+      setProfile(data.farmer_profile || null);
 
-      if (data.farmer_profile) {
-        setProfile(data.farmer_profile);
-        localStorage.setItem(PROFILE_KEY, JSON.stringify(data.farmer_profile));
-      } else {
-        // Fetch profile
-        try {
-          const profRes = await farmerService.getProfile();
-          if (profRes.data) {
-            setProfile(profRes.data);
-            localStorage.setItem(PROFILE_KEY, JSON.stringify(profRes.data));
-          }
-        } catch {}
-      }
-
+      // Navigate after login
       router.push('/dashboard');
+    } catch (err) {
+      console.error('Login error:', err);
+      throw err;
     } finally {
       setIsLoading(false);
     }
@@ -167,12 +114,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Logout handler
   const logout = async () => {
     try {
-      const refreshToken = getStoredRefreshToken();
-      await authService.logout(refreshToken || undefined);
+      // Call logout endpoint; server should clear HttpOnly cookie
+      await authService.logout(); // no refresh token needed if cookie based
     } catch (err) {
       console.error('Logout error:', err);
     } finally {
-      clearStoredAuth();
       setUser(null);
       setProfile(null);
       router.push('/login');
@@ -185,7 +131,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await farmerService.getProfile();
       if (res.data) {
         setProfile(res.data);
-        localStorage.setItem(PROFILE_KEY, JSON.stringify(res.data));
         return res.data;
       }
     } catch (e) {
@@ -198,7 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!profile) return;
     const updated = { ...profile, ...partial };
     setProfile(updated);
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(updated));
+    // No localStorage persistence; state is kept in memory
   };
 
   return (
@@ -206,7 +151,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         profile,
-        isAuthenticated: !!user && !!getStoredToken(),
+        isAuthenticated: !!user,
         isLoading,
         login,
         logout,

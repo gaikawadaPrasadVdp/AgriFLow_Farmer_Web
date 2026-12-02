@@ -11,6 +11,7 @@ export const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 30000,
+  withCredentials: true, // enable cookie handling
 });
 
 export const TOKEN_KEY = 'agriflow_access_token';
@@ -18,39 +19,10 @@ export const REFRESH_TOKEN_KEY = 'agriflow_refresh_token';
 export const USER_KEY = 'agriflow_farmer_user';
 export const PROFILE_KEY = 'agriflow_farmer_profile';
 
-export const getStoredToken = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem(TOKEN_KEY);
-};
-
-export const getStoredRefreshToken = (): string | null => {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem(REFRESH_TOKEN_KEY);
-};
-
-export const setStoredTokens = (accessToken: string, refreshToken?: string) => {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(TOKEN_KEY, accessToken);
-  if (refreshToken) {
-    localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
-  }
-};
-
-export const clearStoredAuth = () => {
-  if (typeof window === 'undefined') return;
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(REFRESH_TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
-  localStorage.removeItem(PROFILE_KEY);
-};
-
-// Request Interceptor: Attach JWT Token
+// Request Interceptor: rely on HttpOnly cookies; no manual token attachment
 apiClient.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = getStoredToken();
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
+    // No Authorization header; cookie will be sent automatically with credentials
     return config;
   },
   (error) => Promise.reject(error)
@@ -82,6 +54,7 @@ apiClient.interceptors.response.use(
     };
 
     if (error.response?.status === 401 && !originalRequest._retry) {
+      // Don't retry auth endpoints
       if (
         originalRequest.url?.includes('/auth/login') ||
         originalRequest.url?.includes('/auth/refresh')
@@ -90,6 +63,7 @@ apiClient.interceptors.response.use(
       }
 
       if (isRefreshing) {
+        // Queue the original request for when refresh resolves
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         })
@@ -105,21 +79,11 @@ apiClient.interceptors.response.use(
       originalRequest._retry = true;
       isRefreshing = true;
 
-      const refreshToken = getStoredRefreshToken();
-
-      if (!refreshToken) {
-        clearStoredAuth();
-        isRefreshing = false;
-        if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-          window.location.href = '/login?session_expired=true';
-        }
-        return Promise.reject(error);
-      }
-
       try {
+        // Attempt refresh using the cookie; no refresh token needed in body
         const refreshResponse = await axios.post(
           `${API_BASE_URL}/farmer/auth/refresh`,
-          { refresh_token: refreshToken },
+          {}, // empty body – server reads refresh cookie
           { headers: { 'Content-Type': 'application/json' } }
         );
 
@@ -131,7 +95,8 @@ apiClient.interceptors.response.use(
           refreshResponse.data?.refresh_token;
 
         if (newAccessToken) {
-          setStoredTokens(newAccessToken, newRefreshToken || refreshToken);
+          // Store new tokens (still in localStorage for now; could be in memory)
+          setStoredTokens(newAccessToken, newRefreshToken || undefined);
           if (originalRequest.headers) {
             originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
           }
@@ -153,3 +118,30 @@ apiClient.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+// Helper functions (used only in AuthContext, not in API interceptor)
+export const getStoredToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(TOKEN_KEY);
+};
+
+export const getStoredRefreshToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(REFRESH_TOKEN_KEY);
+};
+
+export const setStoredTokens = (accessToken: string, refreshToken?: string) => {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(TOKEN_KEY, accessToken);
+  if (refreshToken) {
+    localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  }
+};
+
+export const clearStoredAuth = () => {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+  localStorage.removeItem(PROFILE_KEY);
+};
