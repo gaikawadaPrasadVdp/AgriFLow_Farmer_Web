@@ -17,43 +17,24 @@ import {
 export const authService = {
   // Farmer Login
   login: async (credentials: FarmerLoginRequest): Promise<ApiResponse<FarmerLoginResponse>> => {
-    // Primary farmer login endpoint
-    try {
-      const response = await apiClient.post<ApiResponse<FarmerLoginResponse>>(
-        '/farmer/auth/login',
-        credentials
-      );
-      return response.data;
-    } catch (err: any) {
-      // If 404 on farmer-specific route, fallback to general auth/login
-      if (err.response?.status === 404) {
-        const fallback = await apiClient.post<ApiResponse<any>>('/auth/login', credentials);
-        return fallback.data;
-      }
-      throw err;
-    }
+    const response = await apiClient.post<ApiResponse<FarmerLoginResponse>>(
+      '/farmer/auth/login',
+      credentials
+    );
+    return response.data;
   },
 
   // Farmer Logout
-  logout: async (refreshToken?: string): Promise<ApiResponse<MessageResponse>> => {
-    try {
-      const response = await apiClient.post<ApiResponse<MessageResponse>>(
-        '/farmer/auth/logout',
-        refreshToken ? { refresh_token: refreshToken } : null
-      );
-      return response.data;
-    } catch (err: any) {
-      // Fallback
-      const fallback = await apiClient.post<ApiResponse<MessageResponse>>('/auth/logout');
-      return fallback.data;
-    }
+  logout: async (): Promise<ApiResponse<MessageResponse>> => {
+    const response = await apiClient.post<ApiResponse<MessageResponse>>('/farmer/auth/logout');
+    return response.data;
   },
 
-  // Refresh Token
-  refreshToken: async (refreshToken: string): Promise<ApiResponse<FarmerTokenResponse>> => {
+  // Refresh Token (cookie-backed)
+  refreshToken: async (): Promise<ApiResponse<FarmerTokenResponse>> => {
     const response = await apiClient.post<ApiResponse<FarmerTokenResponse>>(
       '/farmer/auth/refresh',
-      { refresh_token: refreshToken }
+      {}
     );
     return response.data;
   },

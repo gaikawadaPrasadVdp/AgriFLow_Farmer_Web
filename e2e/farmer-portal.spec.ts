@@ -11,10 +11,19 @@ if (!process.env.E2E_FARMER_PHONE || !process.env.E2E_FARMER_PASSWORD) {
 const TEST_PHONE = process.env.E2E_FARMER_PHONE;
 const TEST_PASSWORD = process.env.E2E_FARMER_PASSWORD;
 
-// Optional sanity check: ensure we are not pointing at production
-if (process.env.PLAYWRIGHT_BASE_URL?.includes('com/api/v1')) {
-  console.error('Error: PLAYWRIGHT_BASE_URL appears to point to production API. Tests aborted.');
-  process.exit(1);
+// Strict safety guard: fail fast unless targeting an explicit local/test environment
+const targetUrl = process.env.PLAYWRIGHT_BASE_URL || '';
+const apiTarget = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+const isLocalHost = (url: string) =>
+  !url || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(url);
+
+if (!isLocalHost(targetUrl) || !isLocalHost(apiTarget)) {
+  if (process.env.E2E_ALLOW_NONLOCAL_TEST !== 'true') {
+    console.error(
+      'Error: E2E tests refuse to run against non-local URLs without E2E_ALLOW_NONLOCAL_TEST=true.'
+    );
+    process.exit(1);
+  }
 }
 
 function attachErrorCollector(page: Page) {

@@ -11,9 +11,6 @@ import {
   authService,
   farmerService,
   clearStoredAuth,
-  TOKEN_KEY,
-  USER_KEY,
-  PROFILE_KEY,
 } from '@/services';
 
 interface AuthContextType {
@@ -119,6 +116,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       console.error('Logout error:', err);
     } finally {
+      clearStoredAuth();
       setUser(null);
       setProfile(null);
       router.push('/login');
