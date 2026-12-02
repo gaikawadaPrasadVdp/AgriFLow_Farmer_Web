@@ -14,6 +14,64 @@
     --line: #E1E8D8;
   }
 
+  html.dark {
+    --background: #0D1915;
+    --foreground: #E7F0EA;
+    --surface: #13251F;
+    --surface-alt: #1A332B;
+    --forest: #E7F0EA;
+    --canopy: #4EA47B;
+    --amber: #E39A3B;
+    --line: #27443A;
+    color-scheme: dark;
+  }
+
+  /* Ensure consistent Dark Mode across existing Botanical Forest & neutral utility surfaces */
+  html.dark body {
+    background-color: #0D1915;
+    color: #E7F0EA;
+  }
+  html.dark .bg-canvas,
+  html.dark .bg-slate-50 {
+    background-color: #0D1915 !important;
+  }
+  html.dark .bg-white,
+  html.dark .bg-white\/95 {
+    background-color: #13251F !important;
+  }
+  html.dark .bg-meadow,
+  html.dark .bg-meadow\/60,
+  html.dark .bg-canvas\/60,
+  html.dark .bg-canvas\/50,
+  html.dark .bg-canvas\/40,
+  html.dark .bg-slate-100 {
+    background-color: #1A332B !important;
+  }
+  html.dark .text-forest,
+  html.dark .text-botanical-ink,
+  html.dark .text-slate-900,
+  html.dark .text-slate-800 {
+    color: #E7F0EA !important;
+  }
+  html.dark .text-botanical-muted,
+  html.dark .text-slate-600,
+  html.dark .text-slate-500 {
+    color: #A8BDB2 !important;
+  }
+  html.dark .border-botanical-line,
+  html.dark .border-slate-200,
+  html.dark .border-slate-100,
+  html.dark .divide-botanical-line > :not([hidden]) ~ :not([hidden]) {
+    border-color: #27443A !important;
+  }
+  html.dark input:not([type="checkbox"]):not([type="radio"]),
+  html.dark select,
+  html.dark textarea {
+    background-color: #10201B !important;
+    color: #E7F0EA !important;
+    border-color: #2F5246 !important;
+  }
+
   body {
     background-color: var(--background);
     color: var(--foreground);
@@ -25,6 +83,19 @@
   h1, .font-display {
     font-family: var(--font-fraunces), Georgia, serif;
   }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  /* Prevent sticky headers from covering focused/anchored controls */
+  [id], input, select, textarea, button, a {
+    scroll-margin-top: 5.5rem;
+  }
+
+  button, a, input, select, textarea {
+    touch-action: manipulation;
+  }
 }
 
 @keyframes fadeIn {
@@ -35,6 +106,17 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 
@@ -50,11 +132,50 @@
 }
 
 .animate-fadeIn {
-  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slideIn {
+  animation: slideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-scaleUp {
-  animation: scaleUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: scaleUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes tickerScroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-ticker {
+  display: flex;
+  width: max-content;
+  animation: tickerScroll 32s linear infinite;
+}
+
+.animate-ticker:hover,
+.animate-ticker:focus-within {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-fadeIn,
+  .animate-slideIn,
+  .animate-scaleUp,
+  .animate-pulse,
+  .animate-spin,
+  .animate-ticker {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 ::-webkit-scrollbar {

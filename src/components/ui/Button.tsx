@@ -27,27 +27,27 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed select-none active:scale-[0.98]';
+      'inline-flex items-center justify-center font-medium rounded-xl transition-[background-color,border-color,color,box-shadow,transform] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed select-none active:scale-[0.98]';
 
     const variants = {
       primary:
-        'bg-forest hover:bg-forest-soft text-white shadow-sm hover:shadow-forest/20 focus:ring-canopy',
+        'bg-forest hover:bg-forest-soft text-white shadow-sm hover:shadow-forest/20 focus-visible:ring-canopy',
       secondary:
-        'bg-canvas hover:bg-meadow text-forest border border-botanical-line focus:ring-canopy',
+        'bg-canvas hover:bg-meadow text-forest border border-botanical-line focus-visible:ring-canopy',
       harvest:
-        'bg-amberwarm hover:bg-harvest-500 text-forest font-bold shadow-sm hover:shadow-amberwarm/20 focus:ring-amberwarm',
+        'bg-amberwarm hover:bg-harvest-500 text-forest font-bold shadow-sm hover:shadow-amberwarm/20 focus-visible:ring-amberwarm',
       outline:
-        'border border-botanical-line hover:border-canopy/50 text-botanical-ink bg-white hover:bg-canvas focus:ring-canopy',
+        'border border-botanical-line hover:border-canopy/50 text-botanical-ink bg-white hover:bg-canvas focus-visible:ring-canopy',
       ghost:
-        'text-botanical-muted hover:text-forest hover:bg-meadow/60 focus:ring-canopy',
+        'text-botanical-muted hover:text-forest hover:bg-meadow/60 focus-visible:ring-canopy',
       danger:
-        'bg-clay-alert hover:bg-red-700 text-white shadow-sm focus:ring-clay-alert',
+        'bg-clay-alert hover:bg-red-700 text-white shadow-sm focus-visible:ring-clay-alert',
     };
 
     const sizes = {
-      sm: 'text-xs px-3 py-1.5 gap-1.5',
-      md: 'text-sm px-4 py-2.5 gap-2',
-      lg: 'text-base px-6 py-3.5 gap-2.5 font-semibold',
+      sm: 'text-xs px-3 py-1.5 gap-1.5 min-h-[34px]',
+      md: 'text-sm px-4 py-2.5 gap-2 min-h-[40px]',
+      lg: 'text-base px-6 py-3.5 gap-2.5 font-semibold min-h-[46px]',
     };
 
     return (
@@ -55,6 +55,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         type={type}
         disabled={disabled || isLoading}
+        aria-busy={isLoading || undefined}
         className={cn(baseStyles, variants[variant], sizes[size], className)}
         {...props}
       >

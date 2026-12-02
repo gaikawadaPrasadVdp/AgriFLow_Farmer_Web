@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAuth, useLocale } from '@/context';
+import { useAuth, useLocale, useToast } from '@/context';
 import { seedService, warehouseService } from '@/services';
 import {
   SeedPublic,
@@ -28,6 +28,7 @@ import {
 import { formatCurrency, formatDate, parseApiError, safeArray } from '@/lib/utils';
 import { getCropAssetPath } from '@/lib/cropAssets';
 import { downloadSeedInvoicePdf } from '@/lib/invoicePdf';
+import { useDelayedLoading } from '@/lib/useDelayedLoading';
 import {
   ShoppingBag,
   Package,
@@ -51,11 +52,13 @@ function resolveGradePrice(seed: SeedPublic, grade: GrainGrade): number {
 export default function FarmerSeedsPage() {
   const { user, profile } = useAuth();
   const { t } = useLocale();
+  const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<'catalog' | 'purchases'>('catalog');
   const [seeds, setSeeds] = useState<SeedPublic[]>([]);
   const [purchases, setPurchases] = useState<SeedPurchaseOut[]>([]);
   const [warehouses, setWarehouses] = useState<WarehousePublic[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const showCatalogSkeleton = useDelayedLoading(loading && seeds.length === 0, 300);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<SeedPurchaseReceipt | null>(null);
@@ -204,9 +207,9 @@ export default function FarmerSeedsPage() {
       const res = await seedService.purchaseSeed(payload);
       if (res.data) {
         setLastReceipt(res.data);
-        setSuccessMsg(
-          `Order ${res.data.invoice_number} placed: ${res.data.quantity_kg} kg of ${res.data.seed_name} (${formatCurrency(res.data.total_amount)}).`
-        );
+        const msg = `Order ${res.data.invoice_number} placed: ${res.data.quantity_kg} kg of ${res.data.seed_name} (${formatCurrency(res.data.total_amount)}).`;
+        setSuccessMsg(msg);
+        showToast({ title: 'Seed Order Confirmed', message: msg, variant: 'success' });
         setSelectedSeed(null);
         await Promise.all([loadCatalogAndWarehouses(), loadPurchases()]);
         setActiveTab('purchases');
@@ -302,6 +305,7 @@ export default function FarmerSeedsPage() {
                   ...lastReceipt,
                   farmerName: profile?.name || user?.name,
                   farmerPhone: profile?.phone || user?.phone,
+                  farmerCode: profile?.farmer_code,
                 })
               }
             >
@@ -353,13 +357,13 @@ export default function FarmerSeedsPage() {
             </div>
 
             {categories.length > 1 && (
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory pt-1">
                 {categories.map((cat) => (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
+                    className={`snap-start px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
                       selectedCategory === cat
                         ? 'bg-forest text-white shadow-xs'
                         : 'bg-canvas text-botanical-muted border border-botanical-line hover:bg-meadow'
@@ -372,7 +376,7 @@ export default function FarmerSeedsPage() {
             )}
           </div>
 
-          {loading ? (
+          {showCatalogSkeleton ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="p-6 rounded-2xl bg-white border border-botanical-line space-y-4">
@@ -447,6 +451,8 @@ export default function FarmerSeedsPage() {
                           setPurchaseQty(Math.min(50, Math.max(1, cap)));
                           if (pickupHubs.length > 0) {
                             setSelectedWarehouseId(pickupHubs[0].id);
+                          } else {
+                            setSelectedWarehouseId('');
                           }
                         }}
                         leftIcon={<ShoppingCart className="w-4 h-4" />}
@@ -482,7 +488,7 @@ export default function FarmerSeedsPage() {
             <div className="overflow-hidden bg-white rounded-2xl border border-botanical-line shadow-sm">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm text-botanical-ink">
-                  <thead className="bg-canvas border-b border-botanical-line text-xs font-bold uppercase tracking-wider text-botanical-muted">
+                  <thead className="sticky top-0 z-10 bg-canvas border-b border-botanical-line text-xs font-bold uppercase tracking-wider text-botanical-muted">
                     <tr>
                       <SortableTh
                         label="Invoice / Date"
@@ -571,6 +577,7 @@ export default function FarmerSeedsPage() {
                                   warehouseName: whName,
                                   farmerName: profile?.name || user?.name,
                                   farmerPhone: profile?.phone || user?.phone,
+                                  farmerCode: profile?.farmer_code,
                                 })
                               }
                             >
@@ -606,6 +613,7 @@ export default function FarmerSeedsPage() {
         <Modal
           isOpen={!!selectedSeed}
           onClose={() => setSelectedSeed(null)}
+          closeOnBackdrop={false}
           title={`Order ${selectedSeed.name}`}
           description={`${selectedSeed.variety || selectedSeed.crop_type || 'Hybrid'} • Available: ${selectedSeed.stock_kg} kg`}
         >
@@ -707,7 +715,19 @@ export default function FarmerSeedsPage() {
             </Select>
 
             <div className="p-3.5 rounded-xl bg-amberwarm-soft/50 border border-amberwarm/30 text-xs text-forest">
-              <strong>{t('payAtWarehouse')}:</strong> {t('payAtWarehouseDesc')}
+              {paymentMethod === 'warehouse' ? (
+                <>
+                  <strong>{t('payAtWarehouse')}:</strong> {t('payAtWarehouseDesc')}
+                </>
+              ) : paymentMethod === 'upi' ? (
+                <>
+                  <strong>UPI / QR Code:</strong> Your order invoice will be generated immediately; complete UPI payment at pickup verification.
+                </>
+              ) : (
+                <>
+                  <strong>Direct Bank Settlement:</strong> Order amount will be recorded on your farmer ledger as a debit entry.
+                </>
+              )}
             </div>
 
             <div className="p-4 rounded-2xl bg-meadow border border-botanical-line flex items-center justify-between">

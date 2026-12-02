@@ -1,35 +1,55 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useAuth, useLocale, LocaleCode } from '@/context';
 import { Card, Input, Button, Alert } from '@/components/ui';
 import { Phone, Lock, LogIn, ArrowRight, ShieldCheck, UserPlus } from 'lucide-react';
-import { parseApiError } from '@/lib/utils';
+import { normalizeIndianPhone, parseApiError } from '@/lib/utils';
 
-export default function FarmerLoginPage() {
+function FarmerLoginForm() {
   const { login } = useAuth();
   const { locale, setLocale, t } = useLocale();
+  const searchParams = useSearchParams();
 
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [phoneError, setPhoneError] = useState<string | undefined>();
+  const [passwordError, setPasswordError] = useState<string | undefined>();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  useEffect(() => {
+    if (searchParams?.get('session_expired') === 'true') {
+      setSessionExpired(true);
+    }
+  }, [searchParams]);
+
+  const validatePhone = (raw: string): string | undefined => {
+    const clean = normalizeIndianPhone(raw);
+    if (clean.length < 8) return 'Enter a valid 10-digit mobile number (e.g. 9876543210).';
+    return undefined;
+  };
+
+  const validatePassword = (raw: string): string | undefined => {
+    if (!raw) return 'Please enter your account password.';
+    if (raw.length < 6) return 'Password must be at least 6 characters.';
+    return undefined;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    const cleanPhone = phone.trim().replace(/\D/g, '');
-    if (cleanPhone.length < 8) {
-      setError('Please enter a valid mobile number (at least 8 digits).');
-      return;
-    }
-    if (!password) {
-      setError('Please enter your account password.');
-      return;
-    }
+    const pErr = validatePhone(phone);
+    const pwErr = validatePassword(password);
+    setPhoneError(pErr);
+    setPasswordError(pwErr);
+    if (pErr || pwErr) return;
 
+    const cleanPhone = normalizeIndianPhone(phone);
     setLoading(true);
     try {
       await login({ phone: cleanPhone, password });
@@ -159,6 +179,14 @@ export default function FarmerLoginPage() {
               </p>
             </div>
 
+            {sessionExpired && !error && (
+              <div className="mb-5">
+                <Alert variant="warning" onDismiss={() => setSessionExpired(false)}>
+                  Your session has expired. Please sign in again to continue.
+                </Alert>
+              </div>
+            )}
+
             {error && (
               <div className="mb-5">
                 <Alert variant="error" onDismiss={() => setError(null)}>
@@ -167,14 +195,20 @@ export default function FarmerLoginPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <Input
                 label={t('mobileLabel')}
-                placeholder="e.g. 9876543210"
+                placeholder="e.g. 98765 43210 or +91 9876543210…"
                 type="tel"
+                inputMode="tel"
                 required
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                error={phoneError}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (phoneError) setPhoneError(validatePhone(e.target.value));
+                }}
+                onBlur={() => setPhoneError(validatePhone(phone))}
                 leftIcon={<Phone className="w-4 h-4" />}
                 autoComplete="username tel"
               />
@@ -182,11 +216,16 @@ export default function FarmerLoginPage() {
               <div className="space-y-1">
                 <Input
                   label={t('passwordLabel')}
-                  placeholder="Enter your password"
+                  placeholder="Enter your password…"
                   type="password"
                   required
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  error={passwordError}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (passwordError) setPasswordError(validatePassword(e.target.value));
+                  }}
+                  onBlur={() => setPasswordError(validatePassword(password))}
                   leftIcon={<Lock className="w-4 h-4" />}
                   autoComplete="current-password"
                 />
@@ -232,5 +271,13 @@ export default function FarmerLoginPage() {
         Sri Siva Sai Seeds, Kurnool, Andhra Pradesh • Toll-Free Helpline: <strong className="text-white">1800-425-7890</strong>
       </div>
     </div>
+  );
+}
+
+export default function FarmerLoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-forest" />}>
+      <FarmerLoginForm />
+    </Suspense>
   );
 }

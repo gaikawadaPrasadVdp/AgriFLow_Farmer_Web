@@ -4,6 +4,8 @@ import {
   PaginatedResponse,
   MessageResponse,
   MarketRateOut,
+  MarketRateHistoryPoint,
+  YieldEstimateOut,
   GrainOfferIn,
   GrainOfferOut,
 } from '@/types';
@@ -44,7 +46,7 @@ export const grainSaleService = {
           page_size: pageSize,
           ...(status && status !== 'all' ? { status } : {}),
           ...(search && search.trim() ? { search: search.trim() } : {}),
-          ...(sortBy ? { sort_by: sortBy, sort_order: sortOrder || 'desc' } : {}),
+          ...(sortBy ? { sort: sortBy, order: sortOrder || 'desc' } : {}),
         },
       }
     );
@@ -63,6 +65,44 @@ export const grainSaleService = {
   cancelOffer: async (saleId: string): Promise<MessageResponse> => {
     const response = await apiClient.delete<MessageResponse>(
       `/farmer/grain-sales/offers/${saleId}`
+    );
+    return response.data;
+  },
+
+  // Historical mandi price series for trend chart
+  getMarketRateHistory: async (params?: {
+    cropType?: string;
+    grade?: string;
+    days?: number;
+  }): Promise<ApiResponse<MarketRateHistoryPoint[]>> => {
+    const response = await apiClient.get<ApiResponse<MarketRateHistoryPoint[]>>(
+      '/farmer/market-rates/history',
+      {
+        params: {
+          ...(params?.cropType ? { crop_type: params.cropType } : {}),
+          ...(params?.grade ? { grade: params.grade } : {}),
+          ...(params?.days ? { days: params.days } : {}),
+        },
+      }
+    );
+    return response.data;
+  },
+
+  // Expected yield & revenue estimation (Tech Spec §4.3)
+  estimateYield: async (params: {
+    cropType: string;
+    acres: number;
+    grade?: string;
+  }): Promise<ApiResponse<YieldEstimateOut>> => {
+    const response = await apiClient.get<ApiResponse<YieldEstimateOut>>(
+      '/farmer/grain-sales/yield-estimate',
+      {
+        params: {
+          crop_type: params.cropType,
+          acres: params.acres,
+          grade: params.grade || 'A',
+        },
+      }
     );
     return response.data;
   },

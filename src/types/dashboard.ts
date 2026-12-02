@@ -32,6 +32,7 @@ export interface DashboardOrder {
 
 export interface DashboardOut {
   farmer_id: string;
+  farmer_code?: string | null;
   farmer_name: string;
   farm_name?: string | null;
   active_crops_count: number;

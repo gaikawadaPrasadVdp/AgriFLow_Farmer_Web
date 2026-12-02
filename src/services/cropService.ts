@@ -4,6 +4,8 @@ import {
   CropOut,
   CropCreatedOut,
   CropCreateIn,
+  CropUpdateIn,
+  MessageResponse,
   VisitOut,
   ScanOut,
 } from '@/types';
@@ -61,6 +63,32 @@ export const cropService = {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
+      }
+    );
+    return response.data;
+  },
+
+  // Update crop lifecycle stage, harvest readiness, or notes
+  updateCrop: async (
+    cropId: string,
+    data: CropUpdateIn
+  ): Promise<ApiResponse<CropOut>> => {
+    const response = await apiClient.patch<ApiResponse<CropOut>>(
+      `/farmer/crops/${cropId}`,
+      data
+    );
+    return response.data;
+  },
+
+  // Close / soft-archive crop record (preserves visits & grain history)
+  deleteCrop: async (
+    cropId: string,
+    reason?: string
+  ): Promise<MessageResponse> => {
+    const response = await apiClient.delete<MessageResponse>(
+      `/farmer/crops/${cropId}`,
+      {
+        data: reason && reason.trim() ? { reason: reason.trim() } : undefined,
       }
     );
     return response.data;

@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { authService } from '@/services';
 import { Card, Input, Button, Alert } from '@/components/ui';
-import { Sprout, Phone, Lock, KeyRound, ArrowRight, ArrowLeft, CheckCircle2, ShieldCheck } from 'lucide-react';
-import { parseApiError } from '@/lib/utils';
+import { Sprout, Phone, Lock, KeyRound, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { normalizeIndianPhone, parseApiError } from '@/lib/utils';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -14,29 +14,39 @@ export default function ForgotPasswordPage() {
   const [step, setStep] = useState<1 | 2>(1);
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
+  const [sandboxOtp, setSandboxOtp] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [phoneError, setPhoneError] = useState<string | undefined>();
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const hasLen = newPassword.length >= 8;
+  const hasLetter = /[A-Za-z]/.test(newPassword);
+  const hasDigit = /\d/.test(newPassword);
+  const passwordsMatch = newPassword.length > 0 && newPassword === confirmPassword;
+
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    const cleanPhone = phone.trim().replace(/\D/g, '');
-    if (cleanPhone.length < 8) {
-      setError('Please enter a valid registered mobile number.');
+    const cleanPhone = normalizeIndianPhone(phone);
+    if (!/^\d{10}$/.test(cleanPhone)) {
+      setPhoneError('Please enter a valid 10-digit registered mobile number.');
       return;
     }
 
     setLoading(true);
     try {
-      await authService.forgotPasswordSendOtp({ phone: cleanPhone });
+      const otpRes = await authService.forgotPasswordSendOtp({ phone: cleanPhone });
+      const issued = (otpRes as unknown as { data?: { code?: string } })?.data?.code || null;
+      setSandboxOtp(issued);
+      if (issued) setCode(issued);
       setSuccessMsg(`Reset code sent to +91 ${cleanPhone}. Please enter it below with your new password.`);
       setStep(2);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(parseApiError(err));
     } finally {
       setLoading(false);
@@ -47,13 +57,13 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setError(null);
 
-    const cleanPhone = phone.trim().replace(/\D/g, '');
+    const cleanPhone = normalizeIndianPhone(phone);
     if (!code || code.trim().length < 4) {
       setError('Please enter the OTP verification code.');
       return;
     }
-    if (newPassword.length < 8) {
-      setError('New password must be at least 8 characters.');
+    if (!hasLen || !hasLetter || !hasDigit) {
+      setError('New password must be at least 8 characters and include at least one letter and one number.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -68,11 +78,11 @@ export default function ForgotPasswordPage() {
         code: code.trim(),
         new_password: newPassword,
       });
-      setSuccessMsg('Password has been reset successfully! Redirecting to login...');
+      setSuccessMsg('Password has been reset successfully! Redirecting to sign in…');
       setTimeout(() => {
         router.push('/login');
       }, 1500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(parseApiError(err));
     } finally {
       setLoading(false);
@@ -80,40 +90,55 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-950 to-brand-950 flex flex-col justify-between p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-forest text-white flex flex-col justify-between p-4 sm:p-6 lg:p-8 relative overflow-hidden">
+      <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-canopy/20 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-amberwarm/10 blur-3xl pointer-events-none" />
+
       {/* Top Navbar Brand */}
-      <div className="max-w-7xl w-full mx-auto flex items-center justify-between">
+      <div className="max-w-7xl w-full mx-auto flex items-center justify-between relative z-10">
         <Link href="/" className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-harvest-500 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
-            <Sprout className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-xl bg-canopy flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
+            <Sprout className="w-5 h-5" aria-hidden="true" />
           </div>
           <div>
-            <span className="text-xl font-black text-white tracking-tight">
-              Agri<span className="text-brand-400">Flow</span>
+            <span className="font-display text-xl font-bold text-white tracking-tight">
+              Agri<span className="text-amberwarm">Flow</span>
             </span>
           </div>
         </Link>
 
         <Link href="/login">
-          <Button variant="ghost" size="sm" className="text-slate-300 hover:text-white hover:bg-slate-800">
+          <Button variant="ghost" size="sm" className="text-meadow hover:text-white hover:bg-forest-soft">
             Back to Sign In
           </Button>
         </Link>
       </div>
 
       {/* Main Card */}
-      <div className="max-w-md w-full mx-auto my-8 animate-scaleUp">
-        <Card className="p-8 bg-white/95 backdrop-blur-xl border border-slate-200/80 shadow-2xl rounded-3xl">
+      <div className="max-w-md w-full mx-auto my-8 animate-scaleUp relative z-10">
+        <Card className="p-8 bg-white border-botanical-line shadow-2xl rounded-3xl">
           <div className="text-center space-y-2 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-harvest-50 text-harvest-700 flex items-center justify-center mx-auto mb-3">
-              <KeyRound className="w-6 h-6" />
+            <div className="w-12 h-12 rounded-2xl bg-meadow text-forest flex items-center justify-center mx-auto mb-3">
+              <KeyRound className="w-6 h-6" aria-hidden="true" />
             </div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Reset Password</h1>
-            <p className="text-xs text-slate-500">
+            <h1 className="font-display text-2xl font-bold text-forest tracking-tight">Reset Password</h1>
+            <p className="text-xs text-botanical-muted">
               {step === 1
-                ? 'Enter your registered phone number to receive a secure OTP code.'
-                : 'Enter the OTP code sent to your mobile phone and choose a new password.'}
+                ? 'Step 1 of 2: Enter your registered mobile number to receive a secure OTP code.'
+                : 'Step 2 of 2: Enter the OTP code sent to your mobile and choose a new password.'}
             </p>
+
+            {/* Goal Gradient Step Indicator */}
+            <div className="pt-2 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-botanical-muted px-1">
+                <span className={step >= 1 ? 'text-forest' : ''}>1. Verify Mobile</span>
+                <span className={step === 2 ? 'text-forest' : ''}>2. New Password</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="h-1.5 rounded-full bg-canopy transition-colors" />
+                <div className={`h-1.5 rounded-full transition-colors ${step === 2 ? 'bg-canopy' : 'bg-meadow'}`} />
+              </div>
+            </div>
           </div>
 
           {error && (
@@ -133,14 +158,27 @@ export default function ForgotPasswordPage() {
           )}
 
           {step === 1 ? (
-            <form onSubmit={handleSendOtp} className="space-y-4">
+            <form onSubmit={handleSendOtp} noValidate className="space-y-4">
               <Input
                 label="Registered Mobile Number"
-                placeholder="e.g. 9876543210"
+                placeholder="e.g. 98765 43210 or +91 9876543210…"
                 type="tel"
+                inputMode="tel"
+                autoComplete="tel"
                 required
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                error={phoneError}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  if (phoneError && /^\d{10}$/.test(normalizeIndianPhone(e.target.value))) {
+                    setPhoneError(undefined);
+                  }
+                }}
+                onBlur={() => {
+                  if (phone && !/^\d{10}$/.test(normalizeIndianPhone(phone))) {
+                    setPhoneError('Please enter a valid 10-digit registered mobile number.');
+                  }
+                }}
                 leftIcon={<Phone className="w-4 h-4" />}
               />
 
@@ -156,11 +194,20 @@ export default function ForgotPasswordPage() {
               </Button>
             </form>
           ) : (
-            <form onSubmit={handleResetPassword} className="space-y-4 animate-fadeIn">
+            <form onSubmit={handleResetPassword} noValidate className="space-y-4 animate-fadeIn">
+              {sandboxOtp && (
+                <div className="p-3 rounded-xl bg-harvest-50 border border-amberwarm/40 text-xs text-forest flex items-center justify-between">
+                  <span>Dev/Sandbox OTP:</span>
+                  <strong className="font-mono text-sm tracking-widest">{sandboxOtp}</strong>
+                </div>
+              )}
+
               <Input
                 label="OTP Verification Code"
-                placeholder="Enter 4-6 digit code"
+                placeholder="Enter 4–6 digit code…"
                 type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
@@ -169,20 +216,38 @@ export default function ForgotPasswordPage() {
 
               <Input
                 label="New Password"
-                placeholder="Min 8 characters"
+                placeholder="Min 8 characters…"
                 type="password"
+                autoComplete="new-password"
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 leftIcon={<Lock className="w-4 h-4" />}
               />
 
+              <div className="grid grid-cols-2 gap-1.5 text-[11px] bg-canvas p-3 rounded-xl border border-botanical-line">
+                <span className={hasLen ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
+                  {hasLen ? '✓' : '○'} 8+ characters
+                </span>
+                <span className={hasLetter ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
+                  {hasLetter ? '✓' : '○'} One letter
+                </span>
+                <span className={hasDigit ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
+                  {hasDigit ? '✓' : '○'} One number
+                </span>
+                <span className={passwordsMatch ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
+                  {passwordsMatch ? '✓' : '○'} Passwords match
+                </span>
+              </div>
+
               <Input
                 label="Confirm New Password"
-                placeholder="Re-enter new password"
+                placeholder="Re-enter new password…"
                 type="password"
+                autoComplete="new-password"
                 required
                 value={confirmPassword}
+                error={confirmPassword && !passwordsMatch ? 'Passwords do not match.' : undefined}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 leftIcon={<Lock className="w-4 h-4" />}
               />
@@ -212,19 +277,19 @@ export default function ForgotPasswordPage() {
             </form>
           )}
 
-          <div className="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <Link href="/login" className="hover:text-slate-900">
-              Cancel & Sign In
+          <div className="mt-6 pt-5 border-t border-botanical-line flex items-center justify-between text-xs text-botanical-muted">
+            <Link href="/login" className="hover:text-forest font-semibold">
+              Cancel &amp; Sign In
             </Link>
-            <Link href="/help" className="hover:text-slate-900">
+            <Link href="/help" className="hover:text-forest font-semibold">
               Need Help?
             </Link>
           </div>
         </Card>
       </div>
 
-      <div className="text-center text-xs text-slate-500">
-        Sri Siva Sai Seeds Farmer Support: <strong>1800-425-7890</strong> (Toll-Free)
+      <div className="text-center text-xs text-meadow/75 relative z-10">
+        Sri Siva Sai Seeds Farmer Support: <strong className="text-white">1800-425-7890</strong> (Toll-Free)
       </div>
     </div>
   );

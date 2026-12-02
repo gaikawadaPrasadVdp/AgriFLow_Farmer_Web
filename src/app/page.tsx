@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PublicNavbar, PublicFooter } from '@/components/layout';
-import { Button, Card, Badge, Skeleton } from '@/components/ui';
+import { Button, Card, Badge, Skeleton, MarketRateTicker } from '@/components/ui';
 import { publicService } from '@/services';
 import { MarketRatePublic, SeedPublic, PublicStatsResponse } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -63,6 +63,7 @@ export default function HomePage() {
   return (
     <div className="flex flex-col min-h-screen">
       <PublicNavbar />
+      <MarketRateTicker rates={marketRates} />
 
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-b from-brand-950 via-slate-900 to-slate-900 text-white pt-12 pb-24 lg:pt-20 lg:pb-32">
@@ -183,9 +184,9 @@ export default function HomePage() {
                       </div>
                     ))
                   ) : marketRates.length > 0 ? (
-                    marketRates.slice(0, 5).map((rate, idx) => (
+                    marketRates.slice(0, 5).map((rate) => (
                       <div
-                        key={rate.id || idx}
+                        key={rate.id || `${rate.crop_type}-${rate.grade}`}
                         className="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-brand-500/40 transition-colors"
                       >
                         <div className="flex items-center gap-3">

@@ -2,6 +2,7 @@ import { apiClient } from './apiClient';
 import {
   ApiResponse,
   MarketRatePublic,
+  MarketRateHistoryPoint,
   SeedPublic,
   PublicStatsResponse,
 } from '@/types';
@@ -22,6 +23,25 @@ export const publicService = {
   // Get live mandi market rates
   getMarketRates: async (): Promise<ApiResponse<MarketRatePublic[]>> => {
     const response = await apiClient.get<ApiResponse<MarketRatePublic[]>>('/public/market-rates');
+    return response.data;
+  },
+
+  // Get chronological market rate history for charts
+  getMarketRateHistory: async (params?: {
+    cropType?: string;
+    grade?: string;
+    days?: number;
+  }): Promise<ApiResponse<MarketRateHistoryPoint[]>> => {
+    const response = await apiClient.get<ApiResponse<MarketRateHistoryPoint[]>>(
+      '/public/market-rates/history',
+      {
+        params: {
+          ...(params?.cropType ? { crop_type: params.cropType } : {}),
+          ...(params?.grade ? { grade: params.grade } : {}),
+          ...(params?.days ? { days: params.days } : {}),
+        },
+      }
+    );
     return response.data;
   },
 

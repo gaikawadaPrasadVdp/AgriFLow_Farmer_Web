@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { cn } from '@/lib/utils';
 
 export interface TabItem {
@@ -19,29 +19,38 @@ export interface TabsProps {
 
 export function Tabs({ tabs, activeTab, onChange, className }: TabsProps) {
   return (
-    <div className={cn('flex items-center gap-2 border-b border-slate-200 overflow-x-auto no-scrollbar', className)}>
+    <div
+      role="tablist"
+      className={cn(
+        'flex items-center gap-2 border-b border-botanical-line overflow-x-auto no-scrollbar snap-x snap-mandatory overscroll-x-contain',
+        className
+      )}
+    >
       {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
         return (
           <button
             key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-all duration-150 whitespace-nowrap -mb-[2px]',
+              'snap-start flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors duration-150 whitespace-nowrap -mb-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy rounded-t-lg',
               isActive
-                ? 'border-brand-600 text-brand-700 font-semibold'
-                : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+                ? 'border-canopy text-forest font-bold'
+                : 'border-transparent text-botanical-muted hover:text-forest hover:border-botanical-line'
             )}
           >
-            {tab.icon && <span className="shrink-0">{tab.icon}</span>}
+            {tab.icon && <span className="shrink-0" aria-hidden="true">{tab.icon}</span>}
             <span>{tab.label}</span>
             {tab.badge !== undefined && (
               <span
                 className={cn(
-                  'px-2 py-0.5 text-xs font-semibold rounded-full',
+                  'px-2 py-0.5 text-xs font-mono font-bold tabular-nums rounded-full',
                   isActive
-                    ? 'bg-brand-100 text-brand-800'
-                    : 'bg-slate-100 text-slate-600'
+                    ? 'bg-meadow text-canopy-deep'
+                    : 'bg-canvas text-botanical-muted'
                 )}
               >
                 {tab.badge}

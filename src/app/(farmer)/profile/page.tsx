@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { useAuth } from '@/context';
+import { useAuth, useToast } from '@/context';
 import { farmerService } from '@/services';
 import {
   FarmerProfileUpdate,
@@ -14,12 +14,14 @@ import {
   Card,
   Button,
   Input,
+  Select,
   Textarea,
   Badge,
   Modal,
   Skeleton,
   Alert,
   PaginationBar,
+  Tooltip,
 } from '@/components/ui';
 import { formatDateTime, parseApiError, safeArray } from '@/lib/utils';
 import {
@@ -41,8 +43,10 @@ const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
 export default function FarmerProfilePage() {
   const { profile, refreshProfile, updateLocalProfile } = useAuth();
+  const { showToast } = useToast();
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [docPreview, setDocPreview] = useState<{ label: string; url: string; contentType?: string } | null>(null);
 
   // Edit Profile Modal State
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -56,9 +60,11 @@ export default function FarmerProfilePage() {
   const [bankError, setBankError] = useState<string | null>(null);
   const [confirmAccountNumber, setConfirmAccountNumber] = useState('');
   const [bankData, setBankData] = useState<BankChangeIn>({
+    account_holder_name: '',
     bank_name: '',
     account_number: '',
     ifsc_code: '',
+    branch_name: '',
     upi_id: '',
   });
 
@@ -115,12 +121,18 @@ export default function FarmerProfilePage() {
     if (profile) {
       setFormData({
         name: profile.name,
+        alternate_phone: profile.alternate_phone,
         email: profile.email,
+        gender: profile.gender,
+        date_of_birth: profile.date_of_birth,
+        aadhaar_number: '',
         farm_name: profile.farm_name,
         address: profile.address,
         village: profile.village,
+        mandal: profile.mandal,
         district: profile.district,
         state: profile.state,
+        pincode: profile.pincode,
         crop_address: profile.crop_address,
         acres_of_land: profile.acres_of_land,
         soil_type: profile.soil_type,
@@ -145,6 +157,16 @@ export default function FarmerProfilePage() {
       setEditError('Please enter a valid email address.');
       return;
     }
+    const cleanAadhaar = (formData.aadhaar_number || '').replace(/\D/g, '');
+    if (cleanAadhaar && !/^\d{12}$/.test(cleanAadhaar)) {
+      setEditError('Aadhaar number must be exactly 12 digits.');
+      return;
+    }
+    const cleanPincode = (formData.pincode || '').trim();
+    if (cleanPincode && !/^\d{6}$/.test(cleanPincode)) {
+      setEditError('Pincode must be a 6-digit postal code.');
+      return;
+    }
     const acresVal =
       formData.acres_of_land !== null && formData.acres_of_land !== undefined
         ? Number(formData.acres_of_land)
@@ -162,7 +184,16 @@ export default function FarmerProfilePage() {
         ...formData,
         name: trimmedName,
         acres_of_land: acresVal,
+        pincode: cleanPincode || undefined,
       };
+      if (cleanAadhaar) {
+        payload.aadhaar_number = cleanAadhaar;
+      } else {
+        delete payload.aadhaar_number;
+      }
+      if (!formData.date_of_birth) {
+        delete payload.date_of_birth;
+      }
       if (nextEmail === prevEmail) {
         delete payload.email;
       } else {
@@ -172,7 +203,9 @@ export default function FarmerProfilePage() {
       const res = await farmerService.updateProfile(payload);
       if (res.data) {
         updateLocalProfile(res.data);
-        setSuccessMsg('Farmer profile updated successfully!');
+        const msg = 'Farmer profile updated successfully!';
+        setSuccessMsg(msg);
+        showToast({ title: 'Profile Saved', message: msg, variant: 'success' });
         setIsEditOpen(false);
       }
     } catch (err: unknown) {
@@ -187,9 +220,11 @@ export default function FarmerProfilePage() {
     setBankError(null);
     setError(null);
 
+    const holderName = bankData.account_holder_name?.trim() || undefined;
     const bankName = bankData.bank_name.trim();
     const acct = bankData.account_number.trim();
     const ifsc = bankData.ifsc_code.trim().toUpperCase();
+    const branchName = bankData.branch_name?.trim() || undefined;
     const upi = bankData.upi_id?.trim() || undefined;
 
     if (bankName.length < 2) {
@@ -200,8 +235,8 @@ export default function FarmerProfilePage() {
       setBankError('Account number must be 9 to 18 digits.');
       return;
     }
-    if (confirmAccountNumber && confirmAccountNumber.trim() !== acct) {
-      setBankError('Account numbers do not match.');
+    if (!confirmAccountNumber.trim() || confirmAccountNumber.trim() !== acct) {
+      setBankError('Please re-enter and match your bank account number.');
       return;
     }
     if (!IFSC_REGEX.test(ifsc)) {
@@ -212,15 +247,27 @@ export default function FarmerProfilePage() {
     setBankSubmitting(true);
     try {
       const res = await farmerService.requestBankChange({
+        account_holder_name: holderName,
         bank_name: bankName,
         account_number: acct,
         ifsc_code: ifsc,
+        branch_name: branchName,
         upi_id: upi,
       });
       if (res.data) {
-        setSuccessMsg('Bank account update request submitted for admin approval!');
+        const msg = 'Bank account update request submitted for admin approval!';
+        setSuccessMsg(msg);
+        showToast({ title: 'Bank Request Submitted', message: msg, variant: 'success' });
         setIsBankOpen(false);
-        setBankData({ bank_name: '', account_number: '', ifsc_code: '', upi_id: '' });
+        setBankData({
+          account_holder_name: '',
+          bank_name: '',
+          account_number: '',
+          ifsc_code: '',
+          branch_name: '',
+          upi_id: '',
+        });
+        setConfirmAccountNumber('');
         await Promise.all([refreshProfile(), loadBankRequests()]);
       }
     } catch (err: unknown) {
@@ -254,7 +301,9 @@ export default function FarmerProfilePage() {
     try {
       const res = await farmerService.uploadDocument(file, docType);
       if (res.data) {
-        setSuccessMsg(`Uploaded ${docType} document successfully!`);
+        const msg = `Uploaded ${docType} document successfully!`;
+        setSuccessMsg(msg);
+        showToast({ title: 'Document Uploaded', message: msg, variant: 'success' });
         await Promise.all([refreshProfile(), loadDocuments()]);
       }
     } catch (err: unknown) {
@@ -329,14 +378,15 @@ export default function FarmerProfilePage() {
                     </div>
                   )}
                   <label
-                    className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center cursor-pointer hover:bg-brand-600 transition-colors shadow"
+                    className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-forest text-white flex items-center justify-center cursor-pointer hover:bg-canopy transition-colors shadow focus-within:ring-2 focus-within:ring-canopy focus-within:ring-offset-2"
                     title="Upload profile photo"
                   >
-                    <Camera className="w-3.5 h-3.5" />
+                    <Camera className="w-3.5 h-3.5" aria-hidden="true" />
                     <input
                       type="file"
+                      aria-label="Upload profile photo"
                       accept="image/jpeg,image/png"
-                      className="hidden"
+                      className="sr-only"
                       onChange={(e) => handleUploadDoc(e, 'avatar')}
                     />
                   </label>
@@ -344,8 +394,15 @@ export default function FarmerProfilePage() {
                 <div>
                   <h3 className="text-lg font-bold text-slate-900">{profile?.name || 'Farmer Name'}</h3>
                   <p className="text-xs text-slate-500">
-                    Phone: {profile?.phone || '—'} {profile?.email && `• ${profile.email}`}
+                    Phone: {profile?.phone || '—'}
+                    {profile?.alternate_phone && ` • Alt: ${profile.alternate_phone}`}
+                    {profile?.email && ` • ${profile.email}`}
                   </p>
+                  {profile?.farmer_code && (
+                    <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-meadow text-forest font-mono text-[11px] font-bold">
+                      {profile.farmer_code}
+                    </span>
+                  )}
                 </div>
               </div>
               <Badge variant={profile?.status === 'active' ? 'success' : 'warning'} size="sm">
@@ -361,19 +418,33 @@ export default function FarmerProfilePage() {
                 </span>
               </div>
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-slate-400 block font-medium">Village & District:</span>
+                <span className="text-slate-400 block font-medium">Village, Mandal &amp; District:</span>
                 <span className="font-bold text-sm text-slate-900 mt-0.5 block">
                   {profile?.village ? `${profile.village}, ` : ''}
+                  {profile?.mandal ? `${profile.mandal}, ` : ''}
                   {profile?.district || '—'}
                 </span>
               </div>
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-slate-400 block font-medium">State / Region:</span>
+                <span className="text-slate-400 block font-medium">State &amp; Pincode:</span>
                 <span className="font-bold text-sm text-slate-900 mt-0.5 block">
                   {profile?.state || '—'}
+                  {profile?.pincode ? ` - ${profile.pincode}` : ''}
                 </span>
               </div>
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <span className="text-slate-400 block font-medium">Personal &amp; KYC ID:</span>
+                <span className="font-bold text-sm text-slate-900 mt-0.5 block">
+                  {[
+                    profile?.gender,
+                    profile?.date_of_birth,
+                    profile?.masked_aadhaar ? `Aadhaar: ${profile.masked_aadhaar}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ') || 'Not added yet'}
+                </span>
+              </div>
+              <div className="sm:col-span-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                 <span className="text-slate-400 block font-medium">Residential Address:</span>
                 <span className="font-bold text-sm text-slate-900 mt-0.5 block truncate">
                   {profile?.address || '—'}
@@ -450,9 +521,11 @@ export default function FarmerProfilePage() {
                       <div>
                         <div className="font-bold text-slate-900">
                           {req.bank_name || 'Bank'} • {req.masked_account_number || '••••'}
+                          {req.account_holder_name ? ` (${req.account_holder_name})` : ''}
                         </div>
                         <div className="text-slate-500 mt-0.5">
-                          IFSC: {req.ifsc_code || '—'} • Requested {formatDateTime(req.requested_at)}
+                          IFSC: {req.ifsc_code || '—'}
+                          {req.branch_name ? ` • ${req.branch_name}` : ''} • Requested {formatDateTime(req.requested_at)}
                         </div>
                         {req.admin_notes && (
                           <div className="text-slate-600 mt-1 italic">Review Note: {req.admin_notes}</div>
@@ -529,6 +602,12 @@ export default function FarmerProfilePage() {
             )}
 
             <div className="space-y-2.5 text-xs">
+              {profile?.account_holder_name && (
+                <div>
+                  <span className="text-slate-400 block">Account Holder Name:</span>
+                  <span className="font-bold text-slate-900">{profile.account_holder_name}</span>
+                </div>
+              )}
               <div>
                 <span className="text-slate-400 block">Bank Name:</span>
                 <span className="font-bold text-slate-900">{profile?.bank_name || 'Not added yet'}</span>
@@ -540,8 +619,11 @@ export default function FarmerProfilePage() {
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block">IFSC Code:</span>
-                <span className="font-mono font-bold text-slate-900">{profile?.bank_ifsc || '—'}</span>
+                <span className="text-slate-400 block">IFSC Code{profile?.branch_name ? ' & Branch' : ''}:</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {profile?.bank_ifsc || '—'}
+                  {profile?.branch_name ? ` (${profile.branch_name})` : ''}
+                </span>
               </div>
               {profile?.upi_id && (
                 <div>
@@ -568,11 +650,16 @@ export default function FarmerProfilePage() {
 
           {/* Card 4: KYC Documents */}
           <Card className="p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between border-b border-botanical-line pb-3">
               <div className="flex items-center gap-2">
-                <FileCheck className="w-5 h-5 text-blue-600" />
-                <h3 className="font-bold text-slate-900 text-sm">KYC Documents Upload</h3>
+                <FileCheck className="w-5 h-5 text-canopy" aria-hidden="true" />
+                <h3 className="font-bold text-forest text-sm">KYC Documents Upload</h3>
               </div>
+              <Tooltip content="Upload Aadhaar, Bank Passbook, and Land Ownership proof for payout compliance.">
+                <Badge variant="neutral" size="sm">
+                  {[profile?.aadhaar_url, profile?.passbook_url, profile?.land_proof_url].filter(Boolean).length}/3
+                </Badge>
+              </Tooltip>
             </div>
 
             <div className="space-y-3 text-xs">
@@ -583,33 +670,34 @@ export default function FarmerProfilePage() {
                   { type: 'land' as DocumentType, label: 'Land Ownership (Pattadar)', url: profile?.land_proof_url },
                 ]
               ).map((item) => (
-                <div key={item.type} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <div key={item.type} className="p-3 rounded-xl bg-canvas/60 border border-botanical-line flex items-center justify-between gap-2">
                   <div>
-                    <span className="font-bold text-slate-900 block">{item.label}</span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="font-bold text-forest block">{item.label}</span>
+                    <span className="text-[11px] text-botanical-muted">
                       {item.url ? 'Document on file' : 'Not uploaded'}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     {item.url && (
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-1.5 rounded-lg text-brand-700 hover:bg-brand-50"
-                        title={`View ${item.label}`}
+                      <button
+                        type="button"
+                        onClick={() => setDocPreview({ label: item.label, url: item.url! })}
+                        className="p-1.5 rounded-lg text-canopy-deep hover:bg-meadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy"
+                        title={`Preview ${item.label}`}
+                        aria-label={`Preview ${item.label}`}
                       >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
                     )}
-                    <label className="cursor-pointer">
-                      <span className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                        {uploadingDoc === item.type ? 'Uploading...' : 'Upload'}
+                    <label className="cursor-pointer focus-within:ring-2 focus-within:ring-canopy rounded-lg">
+                      <span className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-white border border-botanical-line text-xs font-semibold text-forest hover:bg-meadow/50">
+                        {uploadingDoc === item.type ? 'Uploading…' : 'Upload'}
                       </span>
                       <input
                         type="file"
+                        aria-label={`Upload ${item.label}`}
                         accept="image/jpeg,image/png,.pdf"
-                        className="hidden"
+                        className="sr-only"
                         disabled={uploadingDoc === item.type}
                         onChange={(e) => handleUploadDoc(e, item.type)}
                       />
@@ -661,6 +749,7 @@ export default function FarmerProfilePage() {
       <Modal
         isOpen={isEditOpen}
         onClose={() => setIsEditOpen(false)}
+        closeOnBackdrop={false}
         title="Edit Farmer Profile"
         description="Update your personal and agricultural holding details."
       >
@@ -671,25 +760,66 @@ export default function FarmerProfilePage() {
             </Alert>
           )}
 
-          <Input
-            label="Full Name"
-            required
-            minLength={2}
-            value={formData.name || ''}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Input
+              label="Full Name"
+              required
+              minLength={2}
+              value={formData.name || ''}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            />
+            <Input
+              label="Alternate Mobile (Optional)"
+              placeholder="e.g. 9876543211"
+              value={formData.alternate_phone || ''}
+              onChange={(e) => setFormData({ ...formData, alternate_phone: e.target.value })}
+            />
             <Input
               label="Email Address"
               type="email"
               value={formData.email || ''}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
             />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Select
+              label="Gender"
+              value={formData.gender || ''}
+              onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+            >
+              <option value="">Select</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </Select>
+            <Input
+              label="Date of Birth"
+              type="date"
+              value={formData.date_of_birth || ''}
+              onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
+            />
+            <Input
+              label="Aadhaar Number (Encrypted)"
+              placeholder={profile?.masked_aadhaar || '12-digit Aadhaar (optional)'}
+              maxLength={12}
+              value={formData.aadhaar_number || ''}
+              onChange={(e) => setFormData({ ...formData, aadhaar_number: e.target.value.replace(/\D/g, '') })}
+              helperText="Stored encrypted; only last 4 digits displayed"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="Farm / Holding Name"
               value={formData.farm_name || ''}
               onChange={(e) => setFormData({ ...formData, farm_name: e.target.value })}
+            />
+            <Input
+              label="Crop / Land Location"
+              placeholder="Survey No. / Plot Block"
+              value={formData.crop_address || ''}
+              onChange={(e) => setFormData({ ...formData, crop_address: e.target.value })}
             />
           </div>
 
@@ -700,14 +830,29 @@ export default function FarmerProfilePage() {
               onChange={(e) => setFormData({ ...formData, village: e.target.value })}
             />
             <Input
+              label="Mandal / Block"
+              value={formData.mandal || ''}
+              onChange={(e) => setFormData({ ...formData, mandal: e.target.value })}
+            />
+            <Input
               label="District"
               value={formData.district || ''}
               onChange={(e) => setFormData({ ...formData, district: e.target.value })}
             />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="State"
               value={formData.state || ''}
               onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+            />
+            <Input
+              label="Pincode"
+              placeholder="6-digit PIN"
+              maxLength={6}
+              value={formData.pincode || ''}
+              onChange={(e) => setFormData({ ...formData, pincode: e.target.value.replace(/\D/g, '') })}
             />
           </div>
 
@@ -772,6 +917,7 @@ export default function FarmerProfilePage() {
       <Modal
         isOpen={isBankOpen}
         onClose={() => setIsBankOpen(false)}
+        closeOnBackdrop={false}
         title="Request Bank Account Update"
         description="Provide verified account information for direct grain sale electronic payouts."
       >
@@ -781,6 +927,13 @@ export default function FarmerProfilePage() {
               {bankError}
             </Alert>
           )}
+
+          <Input
+            label="Account Holder Name (Optional)"
+            placeholder="As per bank passbook"
+            value={bankData.account_holder_name || ''}
+            onChange={(e) => setBankData({ ...bankData, account_holder_name: e.target.value })}
+          />
 
           <Input
             label="Bank Name"
@@ -803,19 +956,33 @@ export default function FarmerProfilePage() {
           <Input
             label="Confirm Account Number"
             placeholder="Re-enter account number to verify"
+            required
             pattern="\d{9,18}"
             value={confirmAccountNumber}
+            error={
+              confirmAccountNumber && confirmAccountNumber !== bankData.account_number
+                ? 'Account numbers do not match.'
+                : undefined
+            }
             onChange={(e) => setConfirmAccountNumber(e.target.value.replace(/\D/g, ''))}
           />
 
-          <Input
-            label="IFSC Code"
-            placeholder="e.g. SBIN0001234"
-            required
-            maxLength={11}
-            value={bankData.ifsc_code}
-            onChange={(e) => setBankData({ ...bankData, ifsc_code: e.target.value.toUpperCase() })}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="IFSC Code"
+              placeholder="e.g. SBIN0001234"
+              required
+              maxLength={11}
+              value={bankData.ifsc_code}
+              onChange={(e) => setBankData({ ...bankData, ifsc_code: e.target.value.toUpperCase() })}
+            />
+            <Input
+              label="Branch Name (Optional)"
+              placeholder="e.g. Kurnool Main"
+              value={bankData.branch_name || ''}
+              onChange={(e) => setBankData({ ...bankData, branch_name: e.target.value })}
+            />
+          </div>
 
           <Input
             label="UPI ID (Optional)"
@@ -834,6 +1001,44 @@ export default function FarmerProfilePage() {
           </div>
         </form>
       </Modal>
+
+      {/* KYC Document Preview Modal */}
+      {docPreview && (
+        <Modal
+          isOpen={!!docPreview}
+          onClose={() => setDocPreview(null)}
+          title={docPreview.label}
+          description="Signed private document preview"
+          maxWidth="2xl"
+        >
+          <div className="space-y-4">
+            {docPreview.url.toLowerCase().includes('.pdf') ? (
+              <iframe
+                src={docPreview.url}
+                title={docPreview.label}
+                className="w-full h-[60vh] rounded-xl border border-botanical-line bg-canvas"
+              />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={docPreview.url}
+                alt={docPreview.label}
+                className="w-full max-h-[60vh] object-contain rounded-xl bg-canvas border border-botanical-line"
+              />
+            )}
+            <div className="flex justify-end gap-2">
+              <a href={docPreview.url} target="_blank" rel="noopener noreferrer">
+                <Button variant="outline" size="sm" leftIcon={<ExternalLink className="w-3.5 h-3.5" />}>
+                  Open in New Tab
+                </Button>
+              </a>
+              <Button variant="primary" size="sm" onClick={() => setDocPreview(null)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

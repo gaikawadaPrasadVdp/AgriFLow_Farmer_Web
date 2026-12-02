@@ -38,7 +38,9 @@ export interface CropUpdateIn {
   sowing_date?: string | null;
   harvest_date?: string | null;
   status?: CropStage | null;
+  lifecycle_status?: CropStatus | null;
   notes?: string | null;
+  farmer_comment?: string | null;
 }
 
 export interface VisitOut {

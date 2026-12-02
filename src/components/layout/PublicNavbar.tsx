@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useAuth } from '@/context';
+import { useAuth, useLocale, useTheme, LocaleCode } from '@/context';
 import { Button } from '@/components/ui';
 import {
   Sprout,
@@ -18,12 +18,16 @@ import {
   LogIn,
   UserPlus,
   ArrowRight,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export function PublicNavbar() {
   const pathname = usePathname();
   const { isAuthenticated, user } = useAuth();
+  const { locale, setLocale } = useLocale();
+  const { isDark, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinks = [
@@ -61,18 +65,19 @@ export function PublicNavbar() {
           </Link>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-1">
             {navLinks.map((link) => {
               const isActive = pathname === link.href;
               return (
                 <Link
                   key={link.name}
                   href={link.href}
+                  aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'px-3.5 py-2 rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5',
+                    'px-3.5 py-2 rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy',
                     isActive
-                      ? 'bg-brand-50 text-brand-700 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'bg-meadow text-forest font-bold'
+                      : 'text-botanical-muted hover:text-forest hover:bg-canvas'
                   )}
                 >
                   {link.icon}
@@ -82,8 +87,35 @@ export function PublicNavbar() {
             })}
           </nav>
 
-          {/* Desktop Auth CTAs */}
+          {/* Desktop Auth CTAs + Language Switcher */}
           <div className="hidden lg:flex items-center gap-3">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="p-2 rounded-xl border border-botanical-line text-forest hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy"
+            >
+              {isDark ? <Sun className="w-4 h-4 text-amberwarm" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
+            </button>
+            <div
+              role="group"
+              aria-label="Language"
+              className="inline-flex items-center rounded-xl bg-canvas border border-botanical-line p-0.5"
+            >
+              {(['en', 'te', 'hi'] as LocaleCode[]).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setLocale(code)}
+                  aria-pressed={locale === code}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy ${
+                    locale === code ? 'bg-forest text-white' : 'text-botanical-muted hover:text-forest'
+                  }`}
+                >
+                  {code === 'en' ? 'EN' : code === 'te' ? 'తె' : 'हि'}
+                </button>
+              ))}
+            </div>
             {isAuthenticated ? (
               <Link href="/dashboard">
                 <Button

@@ -61,14 +61,15 @@ export type SeedPurchaseFormValues = z.infer<typeof seedPurchaseSchema>;
 
 export const bookSlotSchema = z.object({
   warehouse_id: z.string().min(1, 'Warehouse selection is required'),
-  warehouse_slot_id: z.string().min(1, 'Please select a slot'),
+  warehouse_slot_id: z.string().optional().or(z.literal('')),
   grain_type: z.string().min(2, 'Grain type is required').max(80),
   quantity_kg: z
     .number({ invalid_type_error: 'Quantity must be a number' })
     .positive('Quantity must be greater than 0 kg')
     .max(10000000, 'Quantity limit exceeded'),
   booking_date: z.string().min(1, 'Booking date is required'),
-  delivery_address: z.string().min(4, 'Delivery address is required'),
+  delivery_address: z.string().min(4, 'Origin / dispatch point must be at least 4 characters'),
+  vehicle_number: z.string().max(30, 'Vehicle number is too long').optional().or(z.literal('')),
   notes: z.string().optional().or(z.literal('')),
 });
 
@@ -93,6 +94,7 @@ export const grainOfferSchema = z.object({
 export type GrainOfferFormValues = z.infer<typeof grainOfferSchema>;
 
 export const bankChangeSchema = z.object({
+  account_holder_name: z.string().min(2, 'Account holder name must be at least 2 characters').max(150).optional().or(z.literal('')),
   bank_name: z.string().min(2, 'Bank name must be at least 2 characters').max(100),
   account_number: z
     .string()
@@ -101,6 +103,7 @@ export const bankChangeSchema = z.object({
     .string()
     .min(4, 'IFSC code is required')
     .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/i, 'Please enter a valid IFSC code (e.g. SBIN0001234)'),
+  branch_name: z.string().max(100).optional().or(z.literal('')),
   upi_id: z.string().max(100).optional().or(z.literal('')),
 });
 
@@ -108,12 +111,26 @@ export type BankChangeFormValues = z.infer<typeof bankChangeSchema>;
 
 export const farmerProfileSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(100),
+  alternate_phone: z.string().max(20).optional().or(z.literal('')),
   email: z.string().email('Invalid email address').optional().or(z.literal('')),
+  gender: z.string().max(20).optional().or(z.literal('')),
+  date_of_birth: z.string().optional().or(z.literal('')),
+  aadhaar_number: z
+    .string()
+    .regex(/^$|^\d{12}$/, 'Aadhaar number must be exactly 12 digits')
+    .optional()
+    .or(z.literal('')),
   farm_name: z.string().max(100).optional().or(z.literal('')),
   address: z.string().optional().or(z.literal('')),
   village: z.string().max(100).optional().or(z.literal('')),
+  mandal: z.string().max(100).optional().or(z.literal('')),
   district: z.string().max(100).optional().or(z.literal('')),
   state: z.string().max(100).optional().or(z.literal('')),
+  pincode: z
+    .string()
+    .regex(/^$|^\d{6}$/, 'Pincode must be a 6-digit postal code')
+    .optional()
+    .or(z.literal('')),
   crop_address: z.string().optional().or(z.literal('')),
   acres_of_land: z
     .number({ invalid_type_error: 'Acres must be a number' })

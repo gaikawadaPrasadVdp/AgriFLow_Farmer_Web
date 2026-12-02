@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useToast } from '@/context';
 import { PublicNavbar, PublicFooter } from '@/components/layout';
 import { Card, Input, Textarea, Button, Badge, Alert } from '@/components/ui';
 import { publicService } from '@/services';
-import { parseApiError } from '@/lib/utils';
+import { normalizeIndianPhone, parseApiError } from '@/lib/utils';
 import { Phone, Mail, MapPin, Send, CheckCircle2 } from 'lucide-react';
 
 export default function ContactPage() {
+  const { showToast } = useToast();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
@@ -20,13 +22,7 @@ export default function ContactPage() {
     setError(null);
 
     const trimmedName = name.trim();
-    const digits = phone.replace(/\D/g, '');
-    const national =
-      digits.length === 12 && digits.startsWith('91')
-        ? digits.slice(2)
-        : digits.length === 11 && digits.startsWith('0')
-        ? digits.slice(1)
-        : digits;
+    const national = normalizeIndianPhone(phone);
 
     if (trimmedName.length < 2) {
       setError('Please enter your full name (at least 2 characters).');
@@ -45,6 +41,11 @@ export default function ContactPage() {
         message: message.trim() || undefined,
       });
       setSubmitted(true);
+      showToast({
+        title: 'Enquiry Received',
+        message: 'A field representative will contact you shortly.',
+        variant: 'success',
+      });
       setMessage('');
     } catch (err) {
       setError(parseApiError(err));

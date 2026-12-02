@@ -46,27 +46,27 @@ export function PaginationBar({
   return (
     <nav
       aria-label="Pagination"
-      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 text-xs text-slate-600"
+      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-6 py-3.5 border-t border-botanical-line bg-canvas/70 text-xs text-botanical-muted"
     >
       <div className="flex items-center gap-3 flex-wrap">
-        <span>
-          Showing <strong className="text-slate-900">{start}–{end}</strong> of{' '}
-          <strong className="text-slate-900">{total}</strong>
+        <span className="tabular-nums">
+          Showing <strong className="text-forest">{start}–{end}</strong> of{' '}
+          <strong className="text-forest">{total}</strong>
         </span>
         {isFetching && (
-          <span className="inline-flex items-center gap-1.5 text-brand-700 font-medium">
-            <span className="w-3 h-3 border-2 border-brand-300 border-t-brand-600 rounded-full animate-spin" />
+          <span className="inline-flex items-center gap-1.5 text-canopy-deep font-medium">
+            <span className="w-3 h-3 border-2 border-meadow border-t-canopy rounded-full animate-spin" />
             Updating…
           </span>
         )}
         {onPageSizeChange && (
           <label className="inline-flex items-center gap-1.5">
-            <span className="text-slate-500">Rows:</span>
+            <span className="text-botanical-muted">Rows:</span>
             <select
               aria-label="Rows per page"
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+              className="rounded-lg border border-botanical-line bg-white px-2 py-1 text-xs font-medium text-forest focus:outline-none focus-visible:ring-2 focus-visible:ring-canopy/30"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -84,15 +84,15 @@ export function PaginationBar({
           onClick={() => onPageChange(Math.max(1, page - 1))}
           disabled={page <= 1}
           aria-label="Previous page"
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-botanical-line bg-white text-forest font-medium hover:bg-meadow/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy"
         >
-          <ChevronLeft size={14} />
+          <ChevronLeft size={14} aria-hidden="true" />
           <span className="hidden sm:inline">Prev</span>
         </button>
 
         {pages.map((item, idx) =>
           item === 'ellipsis' ? (
-            <span key={`e-${idx}`} className="px-1.5 text-slate-400 select-none">
+            <span key={`e-${idx}`} className="px-1.5 text-botanical-faint select-none">
               …
             </span>
           ) : (
@@ -101,10 +101,10 @@ export function PaginationBar({
               type="button"
               onClick={() => onPageChange(item)}
               aria-current={item === page ? 'page' : undefined}
-              className={`min-w-[30px] h-[30px] rounded-lg border text-xs font-semibold transition-colors ${
+              className={`min-w-[30px] h-[30px] rounded-lg border text-xs font-mono font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy ${
                 item === page
-                  ? 'border-brand-600 bg-brand-600 text-white shadow-xs'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-forest bg-forest text-white shadow-xs'
+                  : 'border-botanical-line bg-white text-forest hover:bg-meadow/50'
               }`}
             >
               {item}
@@ -117,10 +117,10 @@ export function PaginationBar({
           onClick={() => onPageChange(Math.min(safeTotalPages, page + 1))}
           disabled={page >= safeTotalPages}
           aria-label="Next page"
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-botanical-line bg-white text-forest font-medium hover:bg-meadow/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy"
         >
           <span className="hidden sm:inline">Next</span>
-          <ChevronRight size={14} />
+          <ChevronRight size={14} aria-hidden="true" />
         </button>
       </div>
     </nav>

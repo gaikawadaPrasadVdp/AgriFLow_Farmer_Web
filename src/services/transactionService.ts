@@ -4,6 +4,8 @@ import { PaginatedResponse, TransactionOut } from '@/types';
 export interface TransactionQueryParams {
   page?: number;
   pageSize?: number;
+  direction?: 'credit' | 'debit';
+  referenceType?: string;
   fromDate?: string;
   toDate?: string;
   search?: string;
@@ -16,17 +18,29 @@ export const transactionService = {
   getTransactions: async (
     params: TransactionQueryParams = {}
   ): Promise<PaginatedResponse<TransactionOut>> => {
-    const { page = 1, pageSize = 10, fromDate, toDate, search, sortBy, sortOrder } = params;
+    const {
+      page = 1,
+      pageSize = 10,
+      direction,
+      referenceType,
+      fromDate,
+      toDate,
+      search,
+      sortBy,
+      sortOrder,
+    } = params;
     const response = await apiClient.get<PaginatedResponse<TransactionOut>>(
       '/farmer/transactions',
       {
         params: {
           page,
           page_size: pageSize,
+          ...(direction ? { direction } : {}),
+          ...(referenceType ? { reference_type: referenceType } : {}),
           ...(fromDate ? { from_date: fromDate } : {}),
           ...(toDate ? { to_date: toDate } : {}),
           ...(search && search.trim() ? { search: search.trim() } : {}),
-          ...(sortBy ? { sort_by: sortBy, sort_order: sortOrder || 'desc' } : {}),
+          ...(sortBy ? { sort: sortBy, order: sortOrder || 'desc' } : {}),
         },
       }
     );

@@ -11,12 +11,17 @@ export const notificationService = {
   // List notifications
   getNotifications: async (
     page: number = 1,
-    pageSize: number = 20
+    pageSize: number = 20,
+    filter?: 'all' | 'unread'
   ): Promise<PaginatedResponse<NotificationOut>> => {
     const response = await apiClient.get<PaginatedResponse<NotificationOut>>(
       '/farmer/notifications',
       {
-        params: { page, page_size: pageSize },
+        params: {
+          page,
+          page_size: pageSize,
+          ...(filter === 'unread' ? { status: 'unread' } : {}),
+        },
       }
     );
     return response.data;
@@ -47,10 +52,21 @@ export const notificationService = {
   },
 
   // Register device FCM token
-  registerFcmToken: async (fcmToken: string): Promise<ApiResponse<MessageResponse>> => {
+  registerFcmToken: async (
+    fcmToken: string,
+    deviceType: 'web' | 'android' | 'ios' = 'web'
+  ): Promise<ApiResponse<MessageResponse>> => {
     const response = await apiClient.post<ApiResponse<MessageResponse>>(
       '/farmer/notifications/fcm-token',
-      { fcm_token: fcmToken }
+      { fcm_token: fcmToken, device_type: deviceType }
+    );
+    return response.data;
+  },
+
+  // Trigger test push notification
+  sendTestPush: async (): Promise<ApiResponse<Record<string, unknown>>> => {
+    const response = await apiClient.post<ApiResponse<Record<string, unknown>>>(
+      '/farmer/notifications/test-fcm'
     );
     return response.data;
   },

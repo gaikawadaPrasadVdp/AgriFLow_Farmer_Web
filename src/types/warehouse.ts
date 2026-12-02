@@ -55,6 +55,7 @@ export interface BookSlotIn {
   booking_date: string;
   delivery_address: string;
   grain_sale_id?: string | null;
+  vehicle_number?: string | null;
   notes?: string | null;
 }
 
@@ -69,6 +70,7 @@ export interface BookingOut {
   quantity_kg: number;
   booking_date: string;
   delivery_address: string;
+  vehicle_number?: string | null;
   status: BookingStatus;
   notes?: string | null;
   warehouse_slot_id?: string | null;

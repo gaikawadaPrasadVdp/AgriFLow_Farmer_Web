@@ -2,10 +2,12 @@
 
 import React, { useEffect, useState, use } from 'react';
 import Link from 'next/link';
+import { useToast } from '@/context';
 import { cropService } from '@/services';
 import { CropOut, VisitOut, ScanOut, CropStage } from '@/types';
-import { Card, Button, Badge, Skeleton, Alert, Tabs, Textarea } from '@/components/ui';
+import { Card, Button, Badge, Skeleton, Alert, Tabs, Textarea, Modal, Input, Select } from '@/components/ui';
 import { formatDate, parseApiError } from '@/lib/utils';
+import { useDelayedLoading } from '@/lib/useDelayedLoading';
 import {
   Trees,
   ScanLine,
@@ -18,6 +20,8 @@ import {
   ShieldCheck,
   Lock,
   RefreshCw,
+  Pencil,
+  Archive,
 } from 'lucide-react';
 
 const ALLOWED_SCAN_TYPES = new Set(['image/jpeg', 'image/png']);
@@ -31,21 +35,44 @@ export default function CropDetailPage({
   const resolvedParams = use(params);
   const cropId = resolvedParams.id;
 
+  const { showToast } = useToast();
   const [crop, setCrop] = useState<CropOut | null>(null);
   const [inspections, setInspections] = useState<VisitOut[]>([]);
   const [visits, setVisits] = useState<VisitOut[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const showSkeleton = useDelayedLoading(loading && !crop, 300);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<'scanner' | 'inspections' | 'visits'>('scanner');
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
   // Scan State
   const [scanFile, setScanFile] = useState<File | null>(null);
   const [scanPreview, setScanPreview] = useState<string | null>(null);
   const [scanNotes, setScanNotes] = useState('');
   const [isScanning, setIsScanning] = useState(false);
+  const [scanStageText, setScanStageText] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<ScanOut | null>(null);
+
+  // Edit / Close State
+  const [editOpen, setEditOpen] = useState(false);
+  const [editStage, setEditStage] = useState<CropStage>('Sowing');
+  const [editHarvestDate, setEditHarvestDate] = useState('');
+  const [editComment, setEditComment] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [closeReason, setCloseReason] = useState('Harvest completed');
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const tab = new URLSearchParams(window.location.search).get('tab');
+      if (tab === 'scanner' || tab === 'inspections' || tab === 'visits') {
+        setActiveTab(tab);
+      }
+    }
+  }, []);
 
   const fetchCropData = React.useCallback(async () => {
     setLoading(true);
@@ -104,12 +131,18 @@ export default function CropDetailPage({
   const handleRunScan = async () => {
     if (!scanFile) return;
     setIsScanning(true);
+    setScanStageText('Uploading leaf photo…');
     setError(null);
+    const stageTimer = window.setTimeout(() => {
+      setScanStageText('Submitting to agronomist review queue…');
+    }, 900);
     try {
       const res = await cropService.scanCrop(cropId, scanFile, scanNotes);
       if (res.data) {
         setScanResult(res.data);
-        setSuccessMsg('Leaf scan submitted for crop health analysis!');
+        const msg = 'Leaf scan submitted for crop health analysis!';
+        setSuccessMsg(msg);
+        showToast({ title: 'Scan Uploaded', message: msg, variant: 'success' });
         setScanNotes('');
         // Refresh inspection logs to reflect the submitted scan visit
         const [inspRes, visitRes] = await Promise.allSettled([
@@ -122,6 +155,8 @@ export default function CropDetailPage({
     } catch (err: unknown) {
       setError(parseApiError(err));
     } finally {
+      window.clearTimeout(stageTimer);
+      setScanStageText(null);
       setIsScanning(false);
     }
   };
@@ -140,16 +175,16 @@ export default function CropDetailPage({
             </Button>
           </Link>
           <div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+            <h1 className="font-display text-2xl font-bold text-forest tracking-tight">
               {crop?.crop_name || `${crop?.crop_type || 'Crop'} Field`}
             </h1>
-            <p className="text-xs text-slate-500">
-              Crop ID: {cropId.slice(0, 8)}... • Sri Siva Sai Seeds Crop Health Monitoring
+            <p className="text-xs text-botanical-muted">
+              Crop ID: <span className="font-mono">{cropId.slice(0, 8)}</span> • Sri Siva Sai Seeds Crop Health Monitoring
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -159,12 +194,38 @@ export default function CropDetailPage({
           >
             Refresh
           </Button>
+          {crop && !crop.is_deleted && (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<Pencil className="w-4 h-4" />}
+                onClick={() => {
+                  setEditStage((crop.status as CropStage) || 'Sowing');
+                  setEditHarvestDate(crop.harvest_date || '');
+                  setEditComment(crop.farmer_comment || '');
+                  setEditOpen(true);
+                }}
+              >
+                Update Stage
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-red-600 hover:bg-red-50"
+                leftIcon={<Archive className="w-4 h-4" />}
+                onClick={() => setCloseOpen(true)}
+              >
+                Close Crop
+              </Button>
+            </>
+          )}
           <Button
             variant="primary"
             size="sm"
             onClick={() => setActiveTab('scanner')}
             leftIcon={<ScanLine className="w-4 h-4" />}
-            className="font-bold shadow-md shadow-brand-600/20"
+            className="font-bold"
           >
             Crop Health Scanner
           </Button>
@@ -174,7 +235,7 @@ export default function CropDetailPage({
       {error && <Alert variant="error" onDismiss={() => setError(null)}>{error}</Alert>}
       {successMsg && <Alert variant="success" onDismiss={() => setSuccessMsg(null)}>{successMsg}</Alert>}
 
-      {loading ? (
+      {showSkeleton ? (
         <Card className="p-8 space-y-6">
           <Skeleton className="h-6 w-1/3" />
           <Skeleton className="h-12 w-full rounded-2xl" />
@@ -183,13 +244,13 @@ export default function CropDetailPage({
       ) : crop ? (
         <div className="space-y-6">
           {/* Growth Stage Tracker Card */}
-          <Card className="p-6 sm:p-8 bg-gradient-to-r from-slate-900 to-slate-800 text-white shadow-xl">
+          <Card className="p-6 sm:p-8 bg-gradient-to-br from-[#1B4D3E] via-[#15302A] to-[#12382D] text-white shadow-xl border-canopy/30">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div>
-                <span className="text-xs font-bold uppercase tracking-widest text-brand-400">
+                <span className="text-xs font-bold uppercase tracking-widest text-canopy-light">
                   Lifecycle Progress ({crop.stage_progress_percent ?? 0}%)
                 </span>
-                <h3 className="text-xl font-bold text-white mt-0.5">
+                <h3 className="font-display text-xl font-bold text-white mt-0.5">
                   Current Stage: {crop.status}
                 </h3>
               </div>
@@ -197,8 +258,8 @@ export default function CropDetailPage({
                 <Badge variant={crop.is_deleted ? 'neutral' : 'success'} size="md">
                   {crop.is_deleted ? 'Closed Record' : `${crop.lifecycle_status || 'growing'}`}
                 </Badge>
-                <span className="inline-flex items-center gap-1 text-[11px] text-slate-300 bg-slate-700/70 px-2.5 py-1 rounded-full">
-                  <Lock className="w-3 h-3" /> Permanent Record
+                <span className="inline-flex items-center gap-1 text-[11px] text-meadow bg-forest-soft px-2.5 py-1 rounded-full border border-canopy/30">
+                  <Lock className="w-3 h-3" aria-hidden="true" /> Permanent Record
                 </span>
               </div>
             </div>
@@ -212,15 +273,15 @@ export default function CropDetailPage({
                     <div
                       className={`w-8 h-8 sm:w-10 sm:h-10 mx-auto rounded-full flex items-center justify-center font-bold text-xs sm:text-sm transition-all ${
                         isCurrent
-                          ? 'bg-brand-500 text-white ring-4 ring-brand-500/30 shadow-lg'
+                          ? 'bg-amberwarm text-forest ring-4 ring-amberwarm/30 shadow-lg'
                           : isPassed
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-700 text-slate-400'
+                          ? 'bg-canopy text-white'
+                          : 'bg-forest-soft text-meadow/60'
                       }`}
                     >
                       {isPassed ? <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" /> : i + 1}
                     </div>
-                    <div className="text-[11px] sm:text-xs font-bold tracking-tight text-slate-200">
+                    <div className="text-[11px] sm:text-xs font-bold tracking-tight text-meadow">
                       {stg}
                     </div>
                   </div>
@@ -232,20 +293,20 @@ export default function CropDetailPage({
           {/* Quick Details Matrix */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <Card className="p-4">
-              <span className="text-xs text-slate-400 block">Cultivated Land</span>
-              <span className="text-lg font-bold text-slate-900">{crop.acres} Acres</span>
+              <span className="text-xs text-botanical-muted block">Cultivated Land</span>
+              <span className="font-mono text-lg font-bold tabular-nums text-forest">{crop.acres} Acres</span>
             </Card>
             <Card className="p-4">
-              <span className="text-xs text-slate-400 block">Sowing Date</span>
-              <span className="text-lg font-bold text-slate-900">{formatDate(crop.sowing_date)}</span>
+              <span className="text-xs text-botanical-muted block">Sowing Date</span>
+              <span className="font-mono text-lg font-bold text-forest">{formatDate(crop.sowing_date)}</span>
             </Card>
             <Card className="p-4">
-              <span className="text-xs text-slate-400 block">Expected Harvest</span>
-              <span className="text-lg font-bold text-slate-900">{formatDate(crop.harvest_date)}</span>
+              <span className="text-xs text-botanical-muted block">Expected Harvest</span>
+              <span className="font-mono text-lg font-bold text-forest">{formatDate(crop.harvest_date)}</span>
             </Card>
             <Card className="p-4">
-              <span className="text-xs text-slate-400 block">Field Notes</span>
-              <span className="text-sm font-medium text-slate-800 truncate block">
+              <span className="text-xs text-botanical-muted block">Field Notes</span>
+              <span className="text-sm font-medium text-botanical-ink truncate block">
                 {crop.notes || crop.farmer_comment || 'No notes'}
               </span>
             </Card>
@@ -286,33 +347,38 @@ export default function CropDetailPage({
                     </p>
                   </div>
 
-                  <div className="border-2 border-dashed border-slate-300 rounded-3xl p-8 text-center bg-slate-50/50 hover:bg-slate-50 transition-colors">
+                  <div className="border-2 border-dashed border-botanical-line rounded-3xl p-8 text-center bg-canvas/50 hover:bg-canvas transition-colors">
                     {scanPreview ? (
                       <div className="space-y-4">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={scanPreview}
                           alt="Crop Scan Preview"
-                          className="max-h-64 mx-auto rounded-2xl object-cover border border-slate-200 shadow-sm"
+                          className="max-h-64 mx-auto rounded-2xl object-cover border border-botanical-line shadow-sm"
                         />
                         <div className="max-w-md mx-auto text-left">
                           <Textarea
                             label="Symptoms / Farmer Notes (Optional)"
-                            placeholder="Describe yellowing, spots, or pest activity..."
+                            placeholder="Describe yellowing, spots, or pest activity…"
                             rows={2}
                             value={scanNotes}
                             onChange={(e) => setScanNotes(e.target.value)}
                           />
                         </div>
+                        {scanStageText && (
+                          <p className="text-xs font-semibold text-canopy-deep animate-pulse" aria-live="polite">
+                            {scanStageText}
+                          </p>
+                        )}
                         <div className="flex justify-center gap-3">
-                          <label className="cursor-pointer">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                              <Camera className="w-4 h-4" /> Choose Another
+                          <label className="cursor-pointer focus-within:ring-2 focus-within:ring-canopy rounded-xl">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-botanical-line bg-white text-xs font-semibold text-forest hover:bg-meadow/50">
+                              <Camera className="w-4 h-4" aria-hidden="true" /> Choose Another
                             </span>
                             <input
                               type="file"
                               accept="image/jpeg,image/png"
-                              className="hidden"
+                              className="sr-only"
                               onChange={handleScanFileChange}
                             />
                           </label>
@@ -324,25 +390,25 @@ export default function CropDetailPage({
                             disabled={!!crop.is_deleted}
                             leftIcon={<Sparkles className="w-4 h-4" />}
                           >
-                            Upload Crop Scan
+                            {isScanning ? 'Submitting…' : 'Upload Crop Scan'}
                           </Button>
                         </div>
                       </div>
                     ) : (
-                      <label className="cursor-pointer block space-y-3">
-                        <div className="w-14 h-14 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center mx-auto">
-                          <Camera className="w-7 h-7" />
+                      <label className="cursor-pointer block space-y-3 focus-within:ring-2 focus-within:ring-canopy rounded-2xl p-2">
+                        <div className="w-14 h-14 rounded-2xl bg-meadow text-canopy-deep flex items-center justify-center mx-auto">
+                          <Camera className="w-7 h-7" aria-hidden="true" />
                         </div>
                         <div>
-                          <span className="text-sm font-bold text-slate-800">
+                          <span className="text-sm font-bold text-forest">
                             Click to choose a leaf photo
                           </span>
-                          <p className="text-xs text-slate-400 mt-0.5">JPEG or PNG up to 10MB</p>
+                          <p className="text-xs text-botanical-muted mt-0.5">JPEG or PNG up to 10 MB</p>
                         </div>
                         <input
                           type="file"
                           accept="image/jpeg,image/png"
-                          className="hidden"
+                          className="sr-only"
                           onChange={handleScanFileChange}
                         />
                       </label>
@@ -397,35 +463,52 @@ export default function CropDetailPage({
                     {inspections.map((insp) => (
                       <div
                         key={insp.id}
-                        className="p-5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3"
+                        className="p-5 rounded-2xl bg-canvas/60 border border-botanical-line space-y-3"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm text-slate-900">
-                              Month {insp.visit_month} Inspection
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-sm text-forest">
+                              {insp.image_url ? 'Leaf Photo Scan' : `Month ${insp.visit_month} Inspection`}
                             </span>
                             <Badge variant={insp.status === 'completed' ? 'success' : 'warning'} size="sm">
-                              {insp.status}
+                              {insp.status.replace('_', ' ')}
                             </Badge>
                           </div>
-                          <span className="text-xs text-slate-500">
+                          <span className="text-xs font-mono text-botanical-muted">
                             {formatDate(insp.visit_date || insp.scheduled_date)}
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                          <div>
-                            <span className="text-slate-400 block">Diagnosis:</span>
-                            <span className="font-semibold text-slate-800">{insp.diagnosis || '—'}</span>
-                          </div>
-                          <div>
-                            <span className="text-slate-400 block">Report Summary:</span>
-                            <span className="font-semibold text-slate-800">{insp.report || insp.notes || '—'}</span>
+                        <div className="flex flex-col sm:flex-row gap-4">
+                          {insp.image_url && (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewImageUrl(insp.image_url || null)}
+                              className="shrink-0 rounded-xl overflow-hidden border border-botanical-line hover:ring-2 hover:ring-canopy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy"
+                              aria-label="Preview uploaded crop scan image"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={insp.image_url}
+                                alt="Submitted crop scan"
+                                className="w-24 h-24 object-cover"
+                              />
+                            </button>
+                          )}
+                          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div>
+                              <span className="text-botanical-muted block">Diagnosis:</span>
+                              <span className="font-semibold text-forest">{insp.diagnosis || 'Pending specialist review'}</span>
+                            </div>
+                            <div>
+                              <span className="text-botanical-muted block">Report Summary:</span>
+                              <span className="font-semibold text-forest">{insp.report || insp.notes || '—'}</span>
+                            </div>
                           </div>
                         </div>
 
                         {insp.recommendation && (
-                          <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-700">
+                          <div className="p-3 rounded-xl bg-white border border-botanical-line text-xs text-botanical-ink">
                             <strong>Advisory:</strong> {insp.recommendation}
                           </div>
                         )}
@@ -482,12 +565,144 @@ export default function CropDetailPage({
         </div>
       ) : (
         <Card className="p-12 text-center space-y-3">
-          <Trees className="w-10 h-10 text-slate-300 mx-auto" />
-          <p className="text-slate-600 font-semibold">Crop record not found.</p>
+          <Trees className="w-10 h-10 text-botanical-faint mx-auto" />
+          <p className="text-forest font-semibold">Crop record not found.</p>
           <Link href="/crops">
             <Button variant="primary" size="sm">Return to My Crops</Button>
           </Link>
         </Card>
+      )}
+
+      {previewImageUrl && (
+        <Modal
+          isOpen={!!previewImageUrl}
+          onClose={() => setPreviewImageUrl(null)}
+          title="Submitted Crop Scan Photo"
+          maxWidth="2xl"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={previewImageUrl}
+            alt="Full size crop scan"
+            className="w-full max-h-[65vh] object-contain rounded-xl bg-canvas"
+          />
+        </Modal>
+      )}
+
+      {editOpen && crop && (
+        <Modal
+          isOpen={editOpen}
+          onClose={() => setEditOpen(false)}
+          closeOnBackdrop={false}
+          title="Update Crop Stage & Harvest Date"
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSavingEdit(true);
+              setError(null);
+              try {
+                const res = await cropService.updateCrop(crop.id, {
+                  status: editStage,
+                  harvest_date: editHarvestDate || null,
+                  farmer_comment: editComment.trim() || null,
+                });
+                if (res.data) {
+                  setCrop(res.data);
+                  const msg = 'Crop lifecycle and harvest details updated.';
+                  setSuccessMsg(msg);
+                  showToast({ title: 'Crop Updated', message: msg, variant: 'success' });
+                  setEditOpen(false);
+                }
+              } catch (err: unknown) {
+                setError(parseApiError(err));
+              } finally {
+                setSavingEdit(false);
+              }
+            }}
+            className="space-y-4"
+          >
+            <Select
+              label="Growth Stage"
+              value={editStage}
+              onChange={(e) => setEditStage(e.target.value as CropStage)}
+            >
+              <option value="Sowing">Sowing</option>
+              <option value="Growing">Growing</option>
+              <option value="Maturity">Maturity</option>
+              <option value="Harvest">Harvest Ready</option>
+            </Select>
+            <Input
+              label="Expected / Actual Harvest Date"
+              type="date"
+              min={crop.sowing_date || undefined}
+              value={editHarvestDate}
+              onChange={(e) => setEditHarvestDate(e.target.value)}
+            />
+            <Textarea
+              label="Farmer Observation / Comment"
+              rows={2}
+              value={editComment}
+              onChange={(e) => setEditComment(e.target.value)}
+            />
+            <div className="flex justify-end gap-3 pt-4 border-t border-botanical-line">
+              <Button type="button" variant="outline" size="md" onClick={() => setEditOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="md" isLoading={savingEdit}>
+                Save Changes
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {closeOpen && crop && (
+        <Modal
+          isOpen={closeOpen}
+          onClose={() => setCloseOpen(false)}
+          closeOnBackdrop={false}
+          title="Close & Archive Crop Record"
+          description="Archived crops are moved out of active fields while preserving all agronomy visits and scans."
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setClosing(true);
+              setError(null);
+              try {
+                await cropService.deleteCrop(crop.id, closeReason);
+                const msg = 'Crop archived safely.';
+                setSuccessMsg(msg);
+                showToast({ title: 'Crop Closed', message: msg, variant: 'info' });
+                setCloseOpen(false);
+                await fetchCropData();
+              } catch (err: unknown) {
+                setError(parseApiError(err));
+              } finally {
+                setClosing(false);
+              }
+            }}
+            className="space-y-4"
+          >
+            <Textarea
+              label="Closure Reason"
+              required
+              minLength={3}
+              rows={2}
+              value={closeReason}
+              onChange={(e) => setCloseReason(e.target.value)}
+            />
+            <div className="flex justify-end gap-3 pt-4 border-t border-botanical-line">
+              <Button type="button" variant="outline" size="md" onClick={() => setCloseOpen(false)}>
+                Keep Active
+              </Button>
+              <Button type="submit" variant="danger" size="md" isLoading={closing}>
+                Confirm Archive
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

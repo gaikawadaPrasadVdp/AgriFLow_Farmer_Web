@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNotifications } from '@/context';
+import { useNotifications, useToast } from '@/context';
 import { notificationService } from '@/services';
 import { NotificationOut } from '@/types';
 import { Card, Button, Skeleton, Alert, PaginationBar } from '@/components/ui';
 import { formatDateTime, parseApiError, safeArray } from '@/lib/utils';
+import { useDelayedLoading } from '@/lib/useDelayedLoading';
 import {
   Bell,
   CheckCheck,
@@ -18,8 +19,10 @@ import {
 
 export default function FarmerNotificationsPage() {
   const { unreadCount, refreshCount } = useNotifications();
+  const { showToast } = useToast();
   const [notifications, setNotifications] = useState<NotificationOut[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const showSkeleton = useDelayedLoading(loading && notifications.length === 0, 300);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
@@ -32,7 +35,7 @@ export default function FarmerNotificationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await notificationService.getNotifications(page, pageSize);
+      const res = await notificationService.getNotifications(page, pageSize, filter);
       setNotifications(safeArray(res.data));
       setTotal(res.pagination?.total || 0);
       setTotalPages(res.pagination?.total_pages || 1);
@@ -41,7 +44,7 @@ export default function FarmerNotificationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize]);
+  }, [page, pageSize, filter]);
 
   useEffect(() => {
     fetchNotifications();
@@ -51,10 +54,15 @@ export default function FarmerNotificationsPage() {
     setError(null);
     try {
       await notificationService.markAsRead(id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
-      );
+      if (filter === 'unread') {
+        await fetchNotifications();
+      } else {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+        );
+      }
       refreshCount();
+      showToast({ title: 'Marked Read', message: 'Notification marked as read.', variant: 'success' });
     } catch (err: unknown) {
       setError(parseApiError(err));
     }
@@ -64,16 +72,20 @@ export default function FarmerNotificationsPage() {
     setError(null);
     try {
       await notificationService.markAllAsRead();
-      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      if (filter === 'unread') {
+        setPage(1);
+        await fetchNotifications();
+      } else {
+        setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      }
       refreshCount();
+      showToast({ title: 'Alerts Cleared', message: 'All notifications marked as read.', variant: 'success' });
     } catch (err: unknown) {
       setError(parseApiError(err));
     }
   };
 
-  const filteredNotifications = notifications.filter(
-    (n) => filter === 'all' || !n.is_read
-  );
+  const filteredNotifications = notifications;
 
   const getIcon = (type: string) => {
     switch (type) {
@@ -129,25 +141,25 @@ export default function FarmerNotificationsPage() {
       {error && <Alert variant="error" onDismiss={() => setError(null)}>{error}</Alert>}
 
       {/* Filter Chips */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 snap-x snap-mandatory overflow-x-auto no-scrollbar">
         <button
           type="button"
-          onClick={() => setFilter('all')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+          onClick={() => { setFilter('all'); setPage(1); }}
+          className={`snap-start px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
             filter === 'all'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              ? 'bg-forest text-white shadow-xs'
+              : 'bg-white text-botanical-muted border border-botanical-line hover:bg-meadow'
           }`}
         >
-          All ({total})
+          All{filter === 'all' ? ` (${total})` : ''}
         </button>
         <button
           type="button"
-          onClick={() => setFilter('unread')}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+          onClick={() => { setFilter('unread'); setPage(1); }}
+          className={`snap-start px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
             filter === 'unread'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              ? 'bg-forest text-white shadow-xs'
+              : 'bg-white text-botanical-muted border border-botanical-line hover:bg-meadow'
           }`}
         >
           Unread ({unreadCount})
@@ -155,7 +167,7 @@ export default function FarmerNotificationsPage() {
       </div>
 
       {/* Notification List */}
-      {loading && notifications.length === 0 ? (
+      {showSkeleton ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="p-5 rounded-2xl bg-white border border-slate-200 space-y-2">

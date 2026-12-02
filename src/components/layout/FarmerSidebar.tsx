@@ -123,6 +123,11 @@ export function FarmerSidebar({ onCloseMobile }: { onCloseMobile?: () => void })
             <h4 className="text-sm font-bold text-white truncate">
               {profile?.name || user?.name || 'Farmer'}
             </h4>
+            {profile?.farmer_code ? (
+              <p className="font-mono text-[11px] font-bold text-amberwarm truncate">
+                {profile.farmer_code}
+              </p>
+            ) : null}
             <p className="text-xs text-canopy-light truncate font-medium">
               {profile?.farm_name || profile?.village || 'Registered Farmer'}
             </p>

@@ -1,14 +1,64 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useAuth } from '@/context';
-import { authService } from '@/services';
-import { Card, Button, Input, Alert, Badge } from '@/components/ui';
+import React, { useEffect, useState } from 'react';
+import { useAuth, useLocale, useTheme, useToast } from '@/context';
+import { authService, notificationService } from '@/services';
+import { Card, Button, Input, Alert, Badge, Select } from '@/components/ui';
 import { parseApiError } from '@/lib/utils';
-import { Lock, ShieldCheck, KeyRound, CheckCircle2, Phone, User } from 'lucide-react';
+import { enableBrowserPushNotifications, getWebPushState } from '@/lib/fcm';
+import { Lock, ShieldCheck, KeyRound, CheckCircle2, Sun, Moon, BellRing, Globe } from 'lucide-react';
 
 export default function FarmerSettingsPage() {
   const { user, profile } = useAuth();
+  const { theme, setTheme } = useTheme();
+  const { locale, setLocale, t } = useLocale();
+  const { showToast } = useToast();
+
+  const [pushLoading, setPushLoading] = useState(false);
+  const [testingPush, setTestingPush] = useState(false);
+  const [pushPermission, setPushPermission] = useState<NotificationPermission | 'unsupported'>('default');
+  const [hasPushToken, setHasPushToken] = useState(false);
+
+  useEffect(() => {
+    const st = getWebPushState();
+    setPushPermission(st.permission);
+    setHasPushToken(Boolean(st.registeredToken));
+  }, []);
+
+  const handleEnablePush = async () => {
+    setPushLoading(true);
+    try {
+      const res = await enableBrowserPushNotifications();
+      const st = getWebPushState();
+      setPushPermission(st.permission);
+      setHasPushToken(Boolean(st.registeredToken));
+      showToast({
+        title: res.ok ? 'Push Notifications' : 'Permission Required',
+        message: res.message,
+        variant: res.ok ? 'success' : 'warning',
+      });
+    } catch (err: unknown) {
+      showToast({ title: 'Push Setup Error', message: parseApiError(err), variant: 'error' });
+    } finally {
+      setPushLoading(false);
+    }
+  };
+
+  const handleSendTestPush = async () => {
+    setTestingPush(true);
+    try {
+      const res = await notificationService.sendTestPush();
+      showToast({
+        title: 'Test Alert Triggered',
+        message: res.message || 'Check your notifications center or browser alerts.',
+        variant: 'info',
+      });
+    } catch (err: unknown) {
+      showToast({ title: 'Test Failed', message: parseApiError(err), variant: 'error' });
+    } finally {
+      setTestingPush(false);
+    }
+  };
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -18,13 +68,26 @@ export default function FarmerSettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const hasLen = newPassword.length >= 8;
+  const hasLetter = /[A-Za-z]/.test(newPassword);
+  const hasDigit = /\d/.test(newPassword);
+  const passwordsMatch = newPassword.length > 0 && newPassword === confirmPassword;
+
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
 
-    if (newPassword.length < 8) {
-      setError('New password must be at least 8 characters long.');
+    if (!currentPassword) {
+      setError('Please enter your current password.');
+      return;
+    }
+    if (!hasLen || !hasLetter || !hasDigit) {
+      setError('New password must be at least 8 characters and include at least one letter and one number.');
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setError('New password must be different from your current password.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -38,11 +101,13 @@ export default function FarmerSettingsPage() {
         current_password: currentPassword,
         new_password: newPassword,
       });
-      setSuccessMsg('Your password has been changed successfully.');
+      const msg = 'Your password has been changed successfully.';
+      setSuccessMsg(msg);
+      showToast({ title: 'Password Updated', message: msg, variant: 'success' });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(parseApiError(err));
     } finally {
       setLoading(false);
@@ -53,11 +118,11 @@ export default function FarmerSettingsPage() {
     <div className="space-y-6 animate-fadeIn max-w-4xl">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-          <Lock className="w-7 h-7 text-brand-600" />
-          Security & Account Settings
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-forest tracking-tight flex items-center gap-2.5">
+          <Lock className="w-7 h-7 text-canopy" />
+          Security &amp; Account Settings
         </h1>
-        <p className="text-xs sm:text-sm text-slate-500">
+        <p className="text-xs sm:text-sm text-botanical-muted">
           Manage your account credentials, login password, and verify your account status.
         </p>
       </div>
@@ -79,9 +144,9 @@ export default function FarmerSettingsPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-            <span className="text-slate-400 block font-medium">Farmer ID:</span>
+            <span className="text-slate-400 block font-medium">{t('farmerIdLabel')}:</span>
             <span className="font-mono font-bold text-slate-900 mt-0.5 block truncate">
-              {profile?.farmer_id || user?.id || '—'}
+              {profile?.farmer_code || profile?.farmer_id || user?.id || '—'}
             </span>
           </div>
 
@@ -101,6 +166,86 @@ export default function FarmerSettingsPage() {
         </div>
       </Card>
 
+      {/* Appearance, Language & Push Notification Preferences */}
+      <Card className="p-6 space-y-5">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2">
+            <BellRing className="w-5 h-5 text-canopy" aria-hidden="true" />
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm">
+                {t('darkModeLabel')} &amp; {t('pushAlertsLabel')}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Customize display theme, regional portal language, and real-time browser push alerts.
+              </p>
+            </div>
+          </div>
+          <Badge variant={pushPermission === 'granted' ? 'success' : 'neutral'} size="sm">
+            Push: {pushPermission}
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+            <div>
+              <span className="text-xs font-bold text-slate-900 block">{t('darkModeLabel')}</span>
+              <span className="text-[11px] text-slate-500">
+                Current: {theme === 'dark' ? 'Botanical Dark' : 'Botanical Light'}
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              leftIcon={theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            >
+              {theme === 'dark' ? 'Switch to Light' : 'Switch to Dark'}
+            </Button>
+          </div>
+
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Globe className="w-4 h-4 text-canopy shrink-0" aria-hidden="true" />
+              <span className="text-xs font-bold text-slate-900">Portal Language</span>
+            </div>
+            <div className="w-36">
+              <Select
+                aria-label="Select portal language"
+                value={locale}
+                onChange={(e) => setLocale(e.target.value as 'en' | 'te' | 'hi')}
+              >
+                <option value="en">English</option>
+                <option value="te">తెలుగు (Telugu)</option>
+                <option value="hi">हिन्दी (Hindi)</option>
+              </Select>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={handleEnablePush}
+            isLoading={pushLoading}
+            leftIcon={<BellRing className="w-4 h-4" />}
+          >
+            {hasPushToken ? 'Refresh Push Subscription' : 'Enable Browser Push Alerts'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleSendTestPush}
+            isLoading={testingPush}
+          >
+            Send Test Notification
+          </Button>
+        </div>
+      </Card>
+
       {/* Change Password Card */}
       <Card className="p-6 space-y-6">
         <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
@@ -111,7 +256,7 @@ export default function FarmerSettingsPage() {
           </div>
         </div>
 
-        <form onSubmit={handleChangePassword} className="space-y-4 max-w-lg">
+        <form onSubmit={handleChangePassword} noValidate className="space-y-4 max-w-lg">
           <Input
             label="Current Password"
             type="password"
@@ -124,22 +269,44 @@ export default function FarmerSettingsPage() {
           <Input
             label="New Password"
             type="password"
-            placeholder="Min 8 characters"
+            placeholder="Min 8 characters…"
+            autoComplete="new-password"
             required
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             leftIcon={<Lock className="w-4 h-4" />}
           />
 
+          <div className="grid grid-cols-2 gap-1.5 text-[11px] bg-canvas p-3 rounded-xl border border-botanical-line">
+            <span className={hasLen ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
+              {hasLen ? '✓' : '○'} 8+ characters
+            </span>
+            <span className={hasLetter ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
+              {hasLetter ? '✓' : '○'} One letter
+            </span>
+            <span className={hasDigit ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
+              {hasDigit ? '✓' : '○'} One number
+            </span>
+            <span className={passwordsMatch ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
+              {passwordsMatch ? '✓' : '○'} Passwords match
+            </span>
+          </div>
+
           <Input
             label="Confirm New Password"
             type="password"
-            placeholder="Re-enter new password"
+            placeholder="Re-enter new password…"
+            autoComplete="new-password"
             required
             value={confirmPassword}
+            error={confirmPassword && !passwordsMatch ? 'Passwords do not match.' : undefined}
             onChange={(e) => setConfirmPassword(e.target.value)}
             leftIcon={<Lock className="w-4 h-4" />}
           />
+
+          <div className="p-3 rounded-xl bg-harvest-50 border border-amberwarm/40 text-xs text-forest">
+            <strong>Security Notice:</strong> Updating your password will revoke all other active sessions on other devices.
+          </div>
 
           <div className="pt-2">
             <Button

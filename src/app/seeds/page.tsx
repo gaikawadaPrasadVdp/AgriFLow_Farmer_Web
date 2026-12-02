@@ -3,18 +3,22 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { PublicNavbar, PublicFooter } from '@/components/layout';
-import { Card, Badge, Input, Select, Button, Alert, CardSkeleton } from '@/components/ui';
+import { Card, Badge, Input, Select, Button, Alert, CardSkeleton, PaginationBar } from '@/components/ui';
 import { publicService } from '@/services';
 import { SeedPublic } from '@/types';
 import { formatCurrency } from '@/lib/utils';
-import { Package, Search, Filter, RefreshCw, CheckCircle2, ShoppingCart, Sparkles, ArrowRight } from 'lucide-react';
+import { useDelayedLoading } from '@/lib/useDelayedLoading';
+import { Package, Search, RefreshCw, CheckCircle2, ShoppingCart } from 'lucide-react';
 
 export default function SeedsCatalogPage() {
   const [seeds, setSeeds] = useState<SeedPublic[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const showSkeleton = useDelayedLoading(loading && seeds.length === 0, 300);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState<string>('');
   const [filterActive, setFilterActive] = useState<string>('all');
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(9);
 
   const fetchSeeds = async () => {
     setLoading(true);
@@ -45,6 +49,13 @@ export default function SeedsCatalogPage() {
       return matchesSearch && matchesStock;
     });
   }, [seeds, search, filterActive]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredSeeds.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pagedSeeds = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredSeeds.slice(start, start + pageSize);
+  }, [filteredSeeds, safePage, pageSize]);
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -77,7 +88,7 @@ export default function SeedsCatalogPage() {
               <Input
                 placeholder="Search seed name or variety..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 leftIcon={<Search className="w-4 h-4" />}
               />
             </div>
@@ -86,7 +97,7 @@ export default function SeedsCatalogPage() {
               <div className="w-40">
                 <Select
                   value={filterActive}
-                  onChange={(e) => setFilterActive(e.target.value)}
+                  onChange={(e) => { setFilterActive(e.target.value); setPage(1); }}
                 >
                   <option value="all">All Seeds</option>
                   <option value="instock">In Stock Only</option>
@@ -106,7 +117,7 @@ export default function SeedsCatalogPage() {
           </div>
 
           {/* Seed Grid */}
-          {loading ? (
+          {showSkeleton ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 6 }).map((_, i) => (
                 <CardSkeleton key={i} />
@@ -124,8 +135,9 @@ export default function SeedsCatalogPage() {
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredSeeds.map((seed) => {
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {pagedSeeds.map((seed) => {
                 const inStock = Number(seed.stock_kg) > 0;
                 return (
                   <Card key={seed.id} className="flex flex-col justify-between hover:border-brand-300 transition-all">
@@ -184,6 +196,18 @@ export default function SeedsCatalogPage() {
                   </Card>
                 );
               })}
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+                <PaginationBar
+                  page={safePage}
+                  pageSize={pageSize}
+                  total={filteredSeeds.length}
+                  totalPages={totalPages}
+                  onPageChange={setPage}
+                  onPageSizeChange={(sz) => { setPageSize(sz); setPage(1); }}
+                  pageSizeOptions={[9, 18, 36]}
+                />
+              </div>
             </div>
           )}
         </div>

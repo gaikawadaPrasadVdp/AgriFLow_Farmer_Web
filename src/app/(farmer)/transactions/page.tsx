@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '@/context';
 import { transactionService } from '@/services';
 import { TransactionOut } from '@/types';
 import {
@@ -8,6 +9,7 @@ import {
   Button,
   Badge,
   Input,
+  Select,
   Skeleton,
   TableSkeleton,
   Alert,
@@ -15,11 +17,15 @@ import {
   SortableTh,
 } from '@/components/ui';
 import { formatCurrency, formatDateTime, parseApiError, safeArray } from '@/lib/utils';
-import { ReceiptText, ArrowDownLeft, ArrowUpRight, RefreshCw, Search } from 'lucide-react';
+import { useDelayedLoading } from '@/lib/useDelayedLoading';
+import { downloadTransactionReceiptPdf } from '@/lib/invoicePdf';
+import { ReceiptText, ArrowDownLeft, ArrowUpRight, RefreshCw, Search, FileDown } from 'lucide-react';
 
 export default function FarmerTransactionsPage() {
+  const { profile } = useAuth();
   const [transactions, setTransactions] = useState<TransactionOut[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const showSkeleton = useDelayedLoading(loading && transactions.length === 0, 300);
   const [error, setError] = useState<string | null>(null);
 
   // Filters, sorting, pagination
@@ -30,6 +36,7 @@ export default function FarmerTransactionsPage() {
   const [search, setSearch] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [directionFilter, setDirectionFilter] = useState<'all' | 'credit' | 'debit'>('all');
   const [sortBy, setSortBy] = useState('created_at');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
@@ -42,6 +49,7 @@ export default function FarmerTransactionsPage() {
         pageSize,
         fromDate: fromDate || undefined,
         toDate: toDate || undefined,
+        direction: directionFilter !== 'all' ? directionFilter : undefined,
         search,
         sortBy,
         sortOrder,
@@ -54,7 +62,7 @@ export default function FarmerTransactionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, fromDate, toDate, search, sortBy, sortOrder]);
+  }, [page, pageSize, fromDate, toDate, directionFilter, search, sortBy, sortOrder]);
 
   useEffect(() => {
     fetchTransactions();
@@ -70,11 +78,16 @@ export default function FarmerTransactionsPage() {
     setPage(1);
   };
 
-  const pageInflow = transactions
+  const visibleTransactions =
+    directionFilter === 'all'
+      ? transactions
+      : transactions.filter((t) => t.direction === directionFilter);
+
+  const pageInflow = visibleTransactions
     .filter((t) => t.direction === 'credit')
     .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
 
-  const pageOutflow = transactions
+  const pageOutflow = visibleTransactions
     .filter((t) => t.direction === 'debit')
     .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
 
@@ -83,11 +96,11 @@ export default function FarmerTransactionsPage() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-            <ReceiptText className="w-7 h-7 text-emerald-600" />
-            Financial Ledger & Payouts
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-forest tracking-tight flex items-center gap-2.5">
+            <ReceiptText className="w-7 h-7 text-canopy" />
+            Financial Ledger &amp; Payouts
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500">
+          <p className="text-xs sm:text-sm text-botanical-muted">
             Official record of grain sale settlements (credits), seed purchases (debits), and invoice numbers.
           </p>
         </div>
@@ -105,46 +118,46 @@ export default function FarmerTransactionsPage() {
 
       {error && <Alert variant="error" onDismiss={() => setError(null)}>{error}</Alert>}
 
-      {/* Summary Cards */}
+      {/* Summary Cards (Scoped explicitly to current page/filter) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <Card className="p-6">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
-            Credits Shown (Inflow)
+          <span className="text-xs font-bold uppercase tracking-wider text-botanical-muted block">
+            Page Credits (Inflow)
           </span>
-          <div className="text-3xl font-black text-emerald-700 mt-2 flex items-center gap-2">
-            <ArrowDownLeft className="w-6 h-6 text-emerald-600" />
-            {loading ? <Skeleton className="h-8 w-28" /> : formatCurrency(pageInflow)}
+          <div className="font-mono text-3xl font-bold tabular-nums text-canopy-deep mt-2 flex items-center gap-2">
+            <ArrowDownLeft className="w-6 h-6 text-canopy" aria-hidden="true" />
+            {showSkeleton ? <Skeleton className="h-8 w-28" /> : formatCurrency(pageInflow)}
           </div>
-          <p className="text-xs text-slate-400 mt-1">Grain sales proceeds on current view</p>
+          <p className="text-xs text-botanical-faint mt-1">Grain sales proceeds on page {page}</p>
         </Card>
 
         <Card className="p-6">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
-            Debits Shown (Outflow)
+          <span className="text-xs font-bold uppercase tracking-wider text-botanical-muted block">
+            Page Debits (Outflow)
           </span>
-          <div className="text-3xl font-black text-slate-900 mt-2 flex items-center gap-2">
-            <ArrowUpRight className="w-6 h-6 text-slate-400" />
-            {loading ? <Skeleton className="h-8 w-28" /> : formatCurrency(pageOutflow)}
+          <div className="font-mono text-3xl font-bold tabular-nums text-forest mt-2 flex items-center gap-2">
+            <ArrowUpRight className="w-6 h-6 text-botanical-muted" aria-hidden="true" />
+            {showSkeleton ? <Skeleton className="h-8 w-28" /> : formatCurrency(pageOutflow)}
           </div>
-          <p className="text-xs text-slate-400 mt-1">Seed & input purchases on current view</p>
+          <p className="text-xs text-botanical-faint mt-1">Seed &amp; input purchases on page {page}</p>
         </Card>
 
         <Card className="p-6">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
-            Net Shown Balance
+          <span className="text-xs font-bold uppercase tracking-wider text-botanical-muted block">
+            Page Net Balance
           </span>
-          <div className="text-3xl font-black text-brand-700 mt-2">
-            {loading ? <Skeleton className="h-8 w-28" /> : formatCurrency(pageInflow - pageOutflow)}
+          <div className="font-mono text-3xl font-bold tabular-nums text-forest mt-2">
+            {showSkeleton ? <Skeleton className="h-8 w-28" /> : formatCurrency(pageInflow - pageOutflow)}
           </div>
-          <p className="text-xs text-slate-400 mt-1">Total records matching filters: {total}</p>
+          <p className="text-xs text-botanical-faint mt-1">Total ledger entries matching filters: {total}</p>
         </Card>
       </div>
 
       {/* Filters Toolbar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-end justify-between">
+      <div className="bg-white p-4 rounded-2xl border border-botanical-line shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-end justify-between">
         <div className="w-full md:w-72">
           <Input
-            placeholder="Search invoice, txn ID, description..."
+            placeholder="Search invoice, txn ID, description…"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -155,6 +168,20 @@ export default function FarmerTransactionsPage() {
         </div>
 
         <div className="flex flex-wrap items-end gap-3">
+          <div className="w-36">
+            <Select
+              label="Entry Type"
+              value={directionFilter}
+              onChange={(e) => {
+                setDirectionFilter(e.target.value as 'all' | 'credit' | 'debit');
+                setPage(1);
+              }}
+            >
+              <option value="all">All Entries</option>
+              <option value="credit">Credits (+)</option>
+              <option value="debit">Debits (-)</option>
+            </Select>
+          </div>
           <Input
             label="From Date"
             type="date"
@@ -174,7 +201,7 @@ export default function FarmerTransactionsPage() {
               setPage(1);
             }}
           />
-          {(search || fromDate || toDate) && (
+          {(search || fromDate || toDate || directionFilter !== 'all') && (
             <Button
               variant="ghost"
               size="sm"
@@ -182,6 +209,7 @@ export default function FarmerTransactionsPage() {
                 setSearch('');
                 setFromDate('');
                 setToDate('');
+                setDirectionFilter('all');
                 setPage(1);
               }}
             >
@@ -192,9 +220,9 @@ export default function FarmerTransactionsPage() {
       </div>
 
       {/* Transactions Table */}
-      {loading && transactions.length === 0 ? (
+      {showSkeleton ? (
         <TableSkeleton rows={5} />
-      ) : transactions.length === 0 ? (
+      ) : visibleTransactions.length === 0 ? (
         <Card className="p-12 text-center space-y-3">
           <ReceiptText className="w-12 h-12 text-slate-300 mx-auto" />
           <h3 className="font-bold text-slate-800">No Transactions Recorded</h3>
@@ -203,10 +231,10 @@ export default function FarmerTransactionsPage() {
           </p>
         </Card>
       ) : (
-        <div className="overflow-hidden bg-white rounded-2xl border border-slate-200 shadow-sm">
+        <div className="overflow-hidden bg-white rounded-2xl border border-botanical-line shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-700">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <table className="w-full text-left text-sm text-botanical-ink">
+              <thead className="sticky top-0 z-10 bg-canvas border-b border-botanical-line text-xs font-bold uppercase tracking-wider text-botanical-muted">
                 <tr>
                   <th className="px-6 py-4">Invoice / Reference</th>
                   <th className="px-6 py-4">Description</th>
@@ -231,10 +259,11 @@ export default function FarmerTransactionsPage() {
                     currentOrder={sortOrder}
                     onSort={handleSort}
                   />
+                  <th className="px-6 py-4 text-right">Receipt</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {transactions.map((t) => {
+              <tbody className="divide-y divide-botanical-line">
+                {visibleTransactions.map((t) => {
                   const isCredit = t.direction === 'credit';
                   return (
                     <tr key={t.id} className="hover:bg-slate-50/80 transition-colors">
@@ -275,6 +304,24 @@ export default function FarmerTransactionsPage() {
                         >
                           {t.status}
                         </Badge>
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            downloadTransactionReceiptPdf({
+                              ...t,
+                              farmerName: profile?.name,
+                              farmerPhone: profile?.phone,
+                              farmerCode: profile?.farmer_code,
+                            })
+                          }
+                          leftIcon={<FileDown className="w-3.5 h-3.5" />}
+                          aria-label={`Download PDF receipt for ${t.invoice_number || t.transaction_id || t.id}`}
+                        >
+                          PDF
+                        </Button>
                       </td>
                     </tr>
                   );

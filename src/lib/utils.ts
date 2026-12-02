@@ -55,9 +55,20 @@ export function formatNumber(num: number | string | null | undefined): string {
   return new Intl.NumberFormat('en-IN').format(Number(num));
 }
 
+/**
+ * Normalize Indian mobile inputs (spaces, hyphens, +91, 0 prefix) to a clean digit string
+ * (Postel's Law: accept reasonable variations before validation).
+ */
+export function normalizeIndianPhone(raw: string): string {
+  const digits = (raw || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+  return digits;
+}
+
 export function formatPhone(phone: string | null | undefined): string {
   if (!phone) return '';
-  const cleaned = phone.replace(/\D/g, '');
+  const cleaned = normalizeIndianPhone(phone);
   if (cleaned.length === 10) {
     return `+91 ${cleaned.slice(0, 5)} ${cleaned.slice(5)}`;
   }

@@ -30,19 +30,19 @@ export function SortableTh({
       <button
         type="button"
         onClick={() => onSort(column)}
-        className={`inline-flex items-center gap-1.5 font-bold uppercase tracking-wider hover:text-brand-700 transition-colors select-none ${
-          isActive ? 'text-brand-700' : 'text-slate-500'
+        className={`inline-flex items-center gap-1.5 font-bold uppercase tracking-wider hover:text-canopy-deep transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy rounded ${
+          isActive ? 'text-canopy-deep' : 'text-botanical-muted'
         } ${alignRight ? 'ml-auto' : ''}`}
       >
         <span>{label}</span>
         {isActive ? (
           currentOrder === 'asc' ? (
-            <ArrowUp size={13} className="text-brand-600 shrink-0" />
+            <ArrowUp size={13} className="text-canopy shrink-0" aria-hidden="true" />
           ) : (
-            <ArrowDown size={13} className="text-brand-600 shrink-0" />
+            <ArrowDown size={13} className="text-canopy shrink-0" aria-hidden="true" />
           )
         ) : (
-          <ArrowUpDown size={12} className="text-slate-400 shrink-0 opacity-70" />
+          <ArrowUpDown size={12} className="text-botanical-faint shrink-0 opacity-70" aria-hidden="true" />
         )}
       </button>
     </th>

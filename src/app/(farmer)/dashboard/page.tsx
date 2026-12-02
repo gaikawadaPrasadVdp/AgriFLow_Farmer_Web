@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { useAuth, useLocale } from '@/context';
 import { farmerService } from '@/services';
 import { DashboardOut } from '@/types';
-import { Card, Button, Badge, Skeleton, Alert } from '@/components/ui';
+import { Card, Button, Badge, Skeleton, Alert, MarketRateTicker } from '@/components/ui';
 import { formatCurrency, formatDate, parseApiError } from '@/lib/utils';
 import { getCropAssetPath, formatQuintals } from '@/lib/cropAssets';
+import { useDelayedLoading } from '@/lib/useDelayedLoading';
 import {
   Trees,
   Warehouse,
@@ -21,6 +22,7 @@ import {
   Droplets,
   Receipt,
   RefreshCw,
+  ShieldAlert,
 } from 'lucide-react';
 
 function CropProgressRing({ percent, stage }: { percent: number; stage: string }) {
@@ -67,6 +69,7 @@ export default function FarmerDashboardPage() {
   const { t } = useLocale();
   const [data, setData] = useState<DashboardOut | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const showSkeleton = useDelayedLoading(loading && !data, 300);
   const [error, setError] = useState<string | null>(null);
 
   const fetchDashboard = async () => {
@@ -121,16 +124,30 @@ export default function FarmerDashboardPage() {
 
   return (
     <div className="space-y-7 animate-fadeIn">
+      {data?.mandi_prices && data.mandi_prices.length > 0 && (
+        <div className="-mx-4 sm:-mx-6 lg:-mx-8 -mt-4 sm:-mt-6 lg:-mt-8 mb-2">
+          <MarketRateTicker rates={data.mandi_prices} href="/grain-sales?tab=rates" />
+        </div>
+      )}
+
       {/* Weather Advisory + Greeting Hero Card (matches home_screen.dart dark canopy gradient) */}
       <div className="rounded-3xl bg-gradient-to-br from-[#1B4D3E] via-[#15302A] to-[#12382D] text-white p-6 sm:p-8 shadow-xl relative overflow-hidden border border-canopy/30">
         <div className="absolute -right-12 -top-12 w-72 h-72 rounded-full bg-canopy-light/10 blur-3xl pointer-events-none" />
 
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-7 space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-canopy-light text-xs font-bold border border-white/15">
+            <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-canopy-light text-xs font-bold border border-white/15">
               <span>{t('brandName')}</span>
               <span>•</span>
               <span>{data?.farm_name || profile?.farm_name || 'Partner Farm'}</span>
+              {(data?.farmer_code || profile?.farmer_code) && (
+                <>
+                  <span>•</span>
+                  <span className="font-mono text-amberwarm">
+                    {data?.farmer_code || profile?.farmer_code}
+                  </span>
+                </>
+              )}
             </div>
             <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
               Namaste, {data?.farmer_name || profile?.name || user?.name || 'Farmer'}
@@ -217,6 +234,23 @@ export default function FarmerDashboardPage() {
 
       {error && <Alert variant="error" onDismiss={() => setError(null)}>{error}</Alert>}
 
+      {profile && profile.bank_status !== 'approved' && profile.bank_status !== 'verified' && (
+        <Card className="p-4 bg-harvest-50/80 border-amberwarm/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="w-5 h-5 text-harvest-700 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="text-xs text-forest">
+              <strong className="font-bold">Bank &amp; KYC Verification Recommended:</strong>{' '}
+              Complete your settlement bank account and KYC documents to ensure uninterrupted grain sale payouts.
+            </div>
+          </div>
+          <Link href="/profile" className="shrink-0">
+            <Button variant="harvest" size="sm">
+              Complete Profile
+            </Button>
+          </Link>
+        </Card>
+      )}
+
       {/* Quick Actions 4-Tile Strip (matches home_screen.dart) */}
       <section className="space-y-3">
         <h3 className="text-sm font-extrabold text-forest">{t('quickActions')}</h3>
@@ -251,8 +285,8 @@ export default function FarmerDashboardPage() {
               <Trees className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3 font-mono text-2xl sm:text-3xl font-bold text-forest">
-            {loading ? <Skeleton className="h-8 w-14" /> : data?.active_crops_count ?? 0}
+          <div className="mt-3 font-mono text-2xl sm:text-3xl font-bold tabular-nums text-forest">
+            {showSkeleton ? <Skeleton className="h-8 w-14" /> : data?.active_crops_count ?? 0}
           </div>
           <p className="text-[11px] text-botanical-faint mt-1">Standing crop fields</p>
         </Card>
@@ -264,8 +298,8 @@ export default function FarmerDashboardPage() {
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3 font-mono text-2xl sm:text-3xl font-bold text-forest">
-            {loading ? <Skeleton className="h-8 w-24" /> : `${data?.total_acres ?? profile?.acres_of_land ?? 0} Ac`}
+          <div className="mt-3 font-mono text-2xl sm:text-3xl font-bold tabular-nums text-forest">
+            {showSkeleton ? <Skeleton className="h-8 w-24" /> : `${data?.total_acres ?? profile?.acres_of_land ?? 0} Ac`}
           </div>
           <p className="text-[11px] text-botanical-faint mt-1">Total registered farm land</p>
         </Card>
@@ -277,8 +311,8 @@ export default function FarmerDashboardPage() {
               <Warehouse className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3 font-mono text-2xl sm:text-3xl font-bold text-forest">
-            {loading ? <Skeleton className="h-8 w-14" /> : data?.pending_bookings ?? 0}
+          <div className="mt-3 font-mono text-2xl sm:text-3xl font-bold tabular-nums text-forest">
+            {showSkeleton ? <Skeleton className="h-8 w-14" /> : data?.pending_bookings ?? 0}
           </div>
           <p className="text-[11px] text-botanical-faint mt-1">Scheduled storage slots</p>
         </Card>
@@ -290,8 +324,8 @@ export default function FarmerDashboardPage() {
               <Coins className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-3 font-mono text-2xl sm:text-3xl font-bold text-canopy-deep">
-            {loading ? <Skeleton className="h-8 w-28" /> : formatCurrency(data?.recent_earnings ?? 0)}
+          <div className="mt-3 font-mono text-2xl sm:text-3xl font-bold tabular-nums text-canopy-deep">
+            {showSkeleton ? <Skeleton className="h-8 w-28" /> : formatCurrency(data?.recent_earnings ?? 0)}
           </div>
           <p className="text-[11px] text-botanical-faint mt-1">Verified grain payouts</p>
         </Card>
@@ -312,7 +346,7 @@ export default function FarmerDashboardPage() {
               </Link>
             </div>
 
-            {loading ? (
+            {showSkeleton ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {Array.from({ length: 2 }).map((_, i) => (
                   <Card key={i} className="p-5 space-y-3">
@@ -355,13 +389,13 @@ export default function FarmerDashboardPage() {
                     </div>
 
                     <div className="pt-3 border-t border-botanical-line flex items-center justify-between">
-                      <Link href={`/crops/${crop.id}`}>
+                      <Link href={`/crops/${crop.id}?tab=scanner`}>
                         <Button variant="secondary" size="sm" leftIcon={<ScanLine className="w-3.5 h-3.5" />}>
                           Leaf Scan
                         </Button>
                       </Link>
                       <Link
-                        href={`/crops/${crop.id}`}
+                        href={`/crops/${crop.id}?tab=visits`}
                         className="text-xs font-bold text-canopy hover:text-forest flex items-center gap-1"
                       >
                         Field Details <ArrowRight className="w-3.5 h-3.5" />
@@ -398,7 +432,7 @@ export default function FarmerDashboardPage() {
               </Link>
             </div>
 
-            {loading ? (
+            {showSkeleton ? (
               <div className="space-y-2">
                 {Array.from({ length: 3 }).map((_, i) => (
                   <Skeleton key={i} className="h-16 w-full rounded-2xl" />
@@ -406,38 +440,53 @@ export default function FarmerDashboardPage() {
               </div>
             ) : data?.recent_orders && data.recent_orders.length > 0 ? (
               <Card className="p-0 overflow-hidden divide-y divide-botanical-line">
-                {data.recent_orders.map((ord) => (
-                  <div key={ord.id} className="p-4 flex items-center justify-between gap-4 hover:bg-canvas/50 transition-colors">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-canvas border border-botanical-line flex items-center justify-center shrink-0">
-                        {ord.type === 'seed_purchase' ? (
-                          <ShoppingBag className="w-4 h-4 text-canopy" />
-                        ) : ord.type === 'grain_sale' ? (
-                          <Coins className="w-4 h-4 text-amberwarm" />
-                        ) : (
-                          <Warehouse className="w-4 h-4 text-forest" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-forest truncate">{ord.title}</div>
-                        <div className="text-xs text-botanical-muted font-mono">
-                          {ord.reference} • {formatDate(ord.date)}
+                {data.recent_orders.map((ord) => {
+                  const destHref =
+                    ord.type === 'seed_purchase'
+                      ? '/seed-store?tab=purchases'
+                      : ord.type === 'grain_sale'
+                      ? '/grain-sales'
+                      : '/warehouses?tab=bookings';
+                  return (
+                    <Link
+                      key={ord.id}
+                      href={destHref}
+                      className="p-4 flex items-center justify-between gap-4 hover:bg-canvas/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-canopy"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-canvas border border-botanical-line flex items-center justify-center shrink-0">
+                          {ord.type === 'seed_purchase' ? (
+                            <ShoppingBag className="w-4 h-4 text-canopy" aria-hidden="true" />
+                          ) : ord.type === 'grain_sale' ? (
+                            <Coins className="w-4 h-4 text-amberwarm" aria-hidden="true" />
+                          ) : (
+                            <Warehouse className="w-4 h-4 text-forest" aria-hidden="true" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-forest truncate">{ord.title}</div>
+                          <div className="text-xs text-botanical-muted font-mono">
+                            {ord.reference} • {formatDate(ord.date)}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="text-right shrink-0">
-                      {ord.amount > 0 && (
-                        <div className="font-mono text-sm font-bold text-forest">
-                          {formatCurrency(ord.amount)}
+                      <div className="text-right shrink-0 flex items-center gap-2">
+                        <div>
+                          {ord.amount > 0 && (
+                            <div className="font-mono text-sm font-bold tabular-nums text-forest">
+                              {formatCurrency(ord.amount)}
+                            </div>
+                          )}
+                          <Badge variant="neutral" size="sm">
+                            {ord.status}
+                          </Badge>
                         </div>
-                      )}
-                      <Badge variant="neutral" size="sm">
-                        {ord.status}
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
+                        <ArrowRight className="w-4 h-4 text-botanical-faint" aria-hidden="true" />
+                      </div>
+                    </Link>
+                  );
+                })}
               </Card>
             ) : (
               <Card className="p-6 text-center text-xs text-botanical-muted">
@@ -461,7 +510,7 @@ export default function FarmerDashboardPage() {
               </Link>
             </div>
 
-            {loading ? (
+            {showSkeleton ? (
               <div className="space-y-3">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <Skeleton key={i} className="h-12 w-full" />
@@ -469,10 +518,14 @@ export default function FarmerDashboardPage() {
               </div>
             ) : data?.mandi_prices && data.mandi_prices.length > 0 ? (
               <div className="divide-y divide-botanical-line">
-                {data.mandi_prices.slice(0, 6).map((rate, i) => {
+                {data.mandi_prices.slice(0, 6).map((rate) => {
                   const perQtl = Number(rate.price_per_qtl ?? Number(rate.price_per_kg) * 100);
                   return (
-                    <div key={i} className="py-3 flex items-center justify-between gap-3">
+                    <Link
+                      key={rate.id || `${rate.crop_type}-${rate.grade}`}
+                      href={`/grain-sales?crop=${encodeURIComponent(rate.crop_type)}&grade=${encodeURIComponent(String(rate.grade || 'A'))}`}
+                      className="py-3 px-1.5 -mx-1.5 rounded-xl flex items-center justify-between gap-3 hover:bg-canvas/70 transition-colors"
+                    >
                       <div className="flex items-center gap-3 min-w-0">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
@@ -491,14 +544,14 @@ export default function FarmerDashboardPage() {
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="font-mono text-sm font-bold text-canopy-deep block">
+                        <span className="font-mono text-sm font-bold tabular-nums text-canopy-deep block">
                           {formatCurrency(rate.price_per_kg)}/kg
                         </span>
-                        <span className="font-mono text-[11px] text-botanical-muted">
+                        <span className="font-mono text-[11px] tabular-nums text-botanical-muted">
                           {formatCurrency(perQtl)}/Qtl
                         </span>
                       </div>
-                    </div>
+                    </Link>
                   );
                 })}
               </div>

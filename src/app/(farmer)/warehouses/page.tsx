@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { warehouseService } from '@/services';
-import { WarehousePublic, WarehouseSlotPublic, BookingOut, BookSlotIn } from '@/types';
+import { useAuth, useToast } from '@/context';
+import { grainSaleService, warehouseService } from '@/services';
+import { WarehousePublic, WarehouseSlotPublic, BookingOut, BookSlotIn, GrainOfferOut } from '@/types';
 import {
   Card,
   Button,
@@ -19,6 +20,7 @@ import {
 } from '@/components/ui';
 import { formatDate, formatNumber, parseApiError, safeArray } from '@/lib/utils';
 import { formatQuintals } from '@/lib/cropAssets';
+import { useDelayedLoading } from '@/lib/useDelayedLoading';
 import {
   Warehouse,
   Calendar,
@@ -27,16 +29,26 @@ import {
   CheckCircle2,
   Building,
   RefreshCw,
+  Search,
 } from 'lucide-react';
 
 export default function FarmerWarehousesPage() {
+  const { profile } = useAuth();
+  const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<'warehouses' | 'bookings'>('warehouses');
   const [warehouses, setWarehouses] = useState<WarehousePublic[]>([]);
   const [bookings, setBookings] = useState<BookingOut[]>([]);
+  const [grainOffers, setGrainOffers] = useState<GrainOfferOut[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [bookingsLoading, setBookingsLoading] = useState<boolean>(false);
+  const showHubsSkeleton = useDelayedLoading(loading && warehouses.length === 0, 300);
+  const showBookingsSkeleton = useDelayedLoading(bookingsLoading && bookings.length === 0, 300);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Warehouse search & status filter
+  const [hubSearch, setHubSearch] = useState('');
+  const [hubStatusFilter, setHubStatusFilter] = useState('all');
 
   // Bookings pagination & filter
   const [page, setPage] = useState(1);
@@ -52,12 +64,14 @@ export default function FarmerWarehousesPage() {
   const [loadingSlots, setLoadingSlots] = useState(false);
 
   const [slotId, setSlotId] = useState('');
+  const [linkedGrainSaleId, setLinkedGrainSaleId] = useState('');
   const [grainType, setGrainType] = useState('Cotton');
   const [quantityKg, setQuantityKg] = useState<number>(1000);
   const [bookingDate, setBookingDate] = useState(
     new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0]
   );
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [vehicleNumber, setVehicleNumber] = useState('');
   const [notes, setNotes] = useState('');
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -97,24 +111,62 @@ export default function FarmerWarehousesPage() {
 
   useEffect(() => {
     loadWarehouses();
+    grainSaleService
+      .getOffers({ page: 1, pageSize: 25 })
+      .then((res) => {
+        const active = safeArray<GrainOfferOut>(res.data).filter(
+          (o) => o.status === 'pending' || o.status === 'received' || o.status === 'approved'
+        );
+        setGrainOffers(active);
+      })
+      .catch(() => {});
   }, [loadWarehouses]);
 
   useEffect(() => {
     loadBookings();
   }, [loadBookings]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('tab') === 'bookings') {
+      setActiveTab('bookings');
+    }
+    const saleId = sp.get('grain_sale_id');
+    const crop = sp.get('crop');
+    const qty = sp.get('qty');
+    if (saleId) setLinkedGrainSaleId(saleId);
+    if (crop) setGrainType(crop);
+    if (qty && Number(qty) > 0) setQuantityKg(Number(qty));
+  }, []);
+
   const handleOpenBookModal = async (w: WarehousePublic) => {
     setSelectedWarehouse(w);
     setModalError(null);
     setLoadingSlots(true);
-    setDeliveryAddress(w.address || (w.location ? `${w.location} Hub Delivery` : 'Main Warehouse Gate'));
+    const defaultOrigin =
+      [profile?.village, profile?.district, profile?.state].filter(Boolean).join(', ') ||
+      profile?.address ||
+      'Farm Dispatch Point';
+    setDeliveryAddress(defaultOrigin);
     try {
       const res = await warehouseService.getSlots(w.id);
       const list = safeArray<WarehouseSlotPublic>(res.data).filter(
-        (s) => s.status !== 'closed' && s.status !== 'full' && s.available_bookings > 0
+        (s) =>
+          s.status !== 'closed' &&
+          s.status !== 'full' &&
+          s.available_bookings > 0 &&
+          (!s.slot_date || s.slot_date.slice(0, 10) >= todayStr)
       );
       setSlots(list);
-      setSlotId(list.length > 0 ? list[0].id : '');
+      if (list.length > 0) {
+        setSlotId(list[0].id);
+        if (list[0].slot_date) {
+          setBookingDate(list[0].slot_date.slice(0, 10));
+        }
+      } else {
+        setSlotId('');
+      }
     } catch {
       setSlots([]);
       setSlotId('');
@@ -154,19 +206,22 @@ export default function FarmerWarehousesPage() {
       const payload: BookSlotIn = {
         warehouse_id: selectedWarehouse.id,
         ...(slotId ? { warehouse_slot_id: slotId } : {}),
+        ...(linkedGrainSaleId ? { grain_sale_id: linkedGrainSaleId } : {}),
         grain_type: trimmedGrain,
         quantity_kg: qty,
         booking_date: bookingDate,
         delivery_address: trimmedAddr,
+        vehicle_number: vehicleNumber.trim() ? vehicleNumber.trim().toUpperCase() : undefined,
         notes: notes.trim() || undefined,
       };
 
       const res = await warehouseService.bookSlot(payload);
       if (res.data) {
-        setSuccessMsg(
-          `Booked storage slot at ${selectedWarehouse.name} (Status: ${res.data.status}).`
-        );
+        const msg = `Booked storage slot at ${selectedWarehouse.name} (Status: ${res.data.status}).`;
+        setSuccessMsg(msg);
+        showToast({ title: 'Slot Booked', message: msg, variant: 'success' });
         setSelectedWarehouse(null);
+        setVehicleNumber('');
         setNotes('');
         await Promise.all([loadWarehouses(), loadBookings()]);
         setActiveTab('bookings');
@@ -184,7 +239,9 @@ export default function FarmerWarehousesPage() {
     setError(null);
     try {
       await warehouseService.cancelBooking(cancelTarget.id);
-      setSuccessMsg(`Booking #${cancelTarget.id.slice(0, 8)} cancelled successfully.`);
+      const msg = `Booking #${cancelTarget.id.slice(0, 8)} cancelled successfully.`;
+      setSuccessMsg(msg);
+      showToast({ title: 'Booking Cancelled', message: msg, variant: 'info' });
       setCancelTarget(null);
       await Promise.all([loadWarehouses(), loadBookings()]);
     } catch (err: unknown) {
@@ -194,7 +251,20 @@ export default function FarmerWarehousesPage() {
     }
   };
 
-  const visibleWarehouses = useMemo(() => warehouses, [warehouses]);
+  const visibleWarehouses = useMemo(() => {
+    const q = hubSearch.trim().toLowerCase();
+    return warehouses.filter((w) => {
+      const matchesQ =
+        !q ||
+        w.name.toLowerCase().includes(q) ||
+        (w.location || '').toLowerCase().includes(q) ||
+        (w.address || '').toLowerCase().includes(q);
+      const matchesStatus =
+        hubStatusFilter === 'all' ||
+        (hubStatusFilter === 'available' ? w.status !== 'Full' && Number(w.available_capacity) > 0 : w.status === hubStatusFilter);
+      return matchesQ && matchesStatus;
+    });
+  }, [warehouses, hubSearch, hubStatusFilter]);
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -245,7 +315,36 @@ export default function FarmerWarehousesPage() {
       {/* TAB 1: WAREHOUSES */}
       {activeTab === 'warehouses' && (
         <div className="space-y-6 animate-fadeIn">
-          {loading ? (
+          {linkedGrainSaleId && (
+            <Alert variant="info">
+              Linking booking to Grain Sale Offer <strong>#{linkedGrainSaleId.slice(0, 8)}</strong> ({grainType} • {formatNumber(quantityKg)} kg). Choose a warehouse below to complete your slot booking.
+            </Alert>
+          )}
+
+          <div className="bg-white p-4 rounded-2xl border border-botanical-line shadow-xs flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <div className="w-full sm:w-80">
+              <Input
+                placeholder="Search warehouse name or location…"
+                value={hubSearch}
+                onChange={(e) => setHubSearch(e.target.value)}
+                leftIcon={<Search className="w-4 h-4" />}
+              />
+            </div>
+            <div className="w-full sm:w-44">
+              <Select
+                aria-label="Filter warehouse availability"
+                value={hubStatusFilter}
+                onChange={(e) => setHubStatusFilter(e.target.value)}
+              >
+                <option value="all">All Hubs</option>
+                <option value="available">Space Available</option>
+                <option value="Moderate">Moderate Load</option>
+                <option value="Full">At Capacity</option>
+              </Select>
+            </div>
+          </div>
+
+          {showHubsSkeleton ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="p-6 rounded-2xl bg-white border border-slate-200 space-y-3">
@@ -352,7 +451,7 @@ export default function FarmerWarehousesPage() {
         <div className="space-y-4 animate-fadeIn">
           {/* Status Filter */}
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory">
               {['all', 'pending', 'confirmed', 'delivered', 'completed', 'cancelled'].map((st) => (
                 <button
                   key={st}
@@ -361,10 +460,10 @@ export default function FarmerWarehousesPage() {
                     setStatusFilter(st);
                     setPage(1);
                   }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold capitalize whitespace-nowrap transition-colors ${
+                  className={`snap-start px-3.5 py-1.5 rounded-xl text-xs font-semibold capitalize whitespace-nowrap transition-colors ${
                     statusFilter === st
-                      ? 'bg-slate-900 text-white shadow-xs'
-                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                      ? 'bg-forest text-white shadow-xs'
+                      : 'bg-white text-botanical-muted border border-botanical-line hover:bg-meadow'
                   }`}
                 >
                   {st === 'all' ? 'All Bookings' : st}
@@ -373,7 +472,7 @@ export default function FarmerWarehousesPage() {
             </div>
           </div>
 
-          {bookingsLoading && bookings.length === 0 ? (
+          {showBookingsSkeleton ? (
             <TableSkeleton rows={5} />
           ) : bookings.length === 0 ? (
             <Card className="p-12 text-center space-y-3">
@@ -387,10 +486,10 @@ export default function FarmerWarehousesPage() {
               </Button>
             </Card>
           ) : (
-            <div className="overflow-hidden bg-white rounded-2xl border border-slate-200 shadow-sm">
+            <div className="overflow-hidden bg-white rounded-2xl border border-botanical-line shadow-sm">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-slate-700">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-500">
+                <table className="w-full text-left text-sm text-botanical-ink">
+                  <thead className="sticky top-0 z-10 bg-canvas border-b border-botanical-line text-xs font-bold uppercase tracking-wider text-botanical-muted">
                     <tr>
                       <th className="px-6 py-4">Booking ID</th>
                       <th className="px-6 py-4">Warehouse & Schedule</th>
@@ -416,6 +515,11 @@ export default function FarmerWarehousesPage() {
                               {formatDate(b.booking_date)}
                               {b.slot_time ? ` • ${b.slot_time}` : ''}
                             </span>
+                            {b.vehicle_number && (
+                              <span className="inline-block mt-1 px-2 py-0.5 rounded bg-meadow text-forest font-mono text-[10px] font-bold">
+                                Vehicle: {b.vehicle_number}
+                              </span>
+                            )}
                           </td>
                           <td className="px-6 py-4 font-semibold text-slate-800">{b.grain_type}</td>
                           <td className="px-6 py-4 font-bold text-emerald-700">{formatNumber(b.quantity_kg)} kg</td>
@@ -479,6 +583,7 @@ export default function FarmerWarehousesPage() {
         <Modal
           isOpen={!!selectedWarehouse}
           onClose={() => setSelectedWarehouse(null)}
+          closeOnBackdrop={false}
           title={`Book Storage Slot at ${selectedWarehouse.name}`}
           description={`${selectedWarehouse.location || selectedWarehouse.address} • Available: ${formatNumber(selectedWarehouse.available_capacity)} kg`}
         >
@@ -487,6 +592,30 @@ export default function FarmerWarehousesPage() {
               <Alert variant="error" onDismiss={() => setModalError(null)}>
                 {modalError}
               </Alert>
+            )}
+
+            {grainOffers.length > 0 && (
+              <Select
+                label="Link to Grain Sale Offer (Optional)"
+                value={linkedGrainSaleId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setLinkedGrainSaleId(nextId);
+                  const found = grainOffers.find((o) => o.id === nextId);
+                  if (found) {
+                    setGrainType(found.crop_type);
+                    setQuantityKg(Number(found.quantity_kg));
+                  }
+                }}
+                helperText="Connecting a grain offer links your delivery directly to quality inspection."
+              >
+                <option value="">-- Standalone Storage Booking --</option>
+                {grainOffers.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    #{o.id.slice(0, 8)} • {o.crop_type} (Grade {o.grade}) • {formatNumber(o.quantity_kg)} kg [{o.status}]
+                  </option>
+                ))}
+              </Select>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -534,7 +663,14 @@ export default function FarmerWarehousesPage() {
                 <Select
                   label="Available Slot Window"
                   value={slotId}
-                  onChange={(e) => setSlotId(e.target.value)}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setSlotId(nextId);
+                    const picked = slots.find((s) => s.id === nextId);
+                    if (picked?.slot_date) {
+                      setBookingDate(picked.slot_date.slice(0, 10));
+                    }
+                  }}
                 >
                   <option value="">Direct Warehouse Intake (Any Time)</option>
                   {slots.map((s) => (
@@ -553,14 +689,23 @@ export default function FarmerWarehousesPage() {
               )}
             </div>
 
-            <Input
-              label="Delivery / Vehicle Point"
-              required
-              minLength={4}
-              value={deliveryAddress}
-              onChange={(e) => setDeliveryAddress(e.target.value)}
-              helperText="E.g. Tractor delivery via North Gate"
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Origin / Dispatch Point"
+                required
+                minLength={4}
+                value={deliveryAddress}
+                onChange={(e) => setDeliveryAddress(e.target.value)}
+                helperText="Village/farm dispatch origin or tractor gate details"
+              />
+              <Input
+                label="Vehicle Number (Optional)"
+                placeholder="e.g. AP21AB1234"
+                value={vehicleNumber}
+                onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())}
+                helperText="Tractor, trolley, or lorry registration number"
+              />
+            </div>
 
             <Textarea
               label="Special Handling / Moisture Notes (Optional)"
@@ -568,6 +713,14 @@ export default function FarmerWarehousesPage() {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
+
+            {/* Feedforward Capacity Impact Preview */}
+            <div className="p-3.5 rounded-xl bg-meadow/60 border border-botanical-line flex items-center justify-between text-xs">
+              <span className="font-semibold text-forest">Remaining hub space after booking:</span>
+              <span className="font-mono font-bold tabular-nums text-canopy-deep">
+                {formatNumber(Math.max(0, Number(selectedWarehouse.available_capacity || 0) - (Number(quantityKg) || 0)))} kg
+              </span>
+            </div>
 
             <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
               <Button type="button" variant="outline" size="md" onClick={() => setSelectedWarehouse(null)}>

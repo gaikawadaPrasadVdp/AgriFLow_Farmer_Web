@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -80,6 +81,12 @@ const config: Config = {
         sans: ["var(--font-manrope)", "ui-sans-serif", "system-ui", "sans-serif"],
         display: ["var(--font-fraunces)", "Georgia", "serif"],
         mono: ["var(--font-jetbrains)", "ui-monospace", "monospace"],
+      },
+      spacing: {
+        18: "4.5rem",
+      },
+      boxShadow: {
+        xs: "0 1px 2px 0 rgba(21, 48, 42, 0.05)",
       },
     },
   },

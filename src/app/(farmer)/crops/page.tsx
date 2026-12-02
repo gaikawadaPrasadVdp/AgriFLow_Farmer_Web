@@ -2,9 +2,10 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useAuth, useLocale } from '@/context';
+import { useAuth, useLocale, useToast } from '@/context';
 import { cropService } from '@/services';
-import { CropOut, CropCreateIn, CropStage } from '@/types';
+import { useInvalidateFarmerData } from '@/hooks/useFarmerQueries';
+import { CropOut, CropCreateIn, CropStage, CropStatus, CropUpdateIn } from '@/types';
 import {
   Card,
   Button,
@@ -16,9 +17,11 @@ import {
   Skeleton,
   Alert,
   PaginationBar,
+  Tooltip,
 } from '@/components/ui';
 import { formatDate, parseApiError, safeArray } from '@/lib/utils';
 import { getCropAssetPath } from '@/lib/cropAssets';
+import { useDelayedLoading } from '@/lib/useDelayedLoading';
 import {
   Trees,
   PlusCircle,
@@ -27,13 +30,19 @@ import {
   RefreshCw,
   Search,
   Lock,
+  Pencil,
+  Archive,
+  CheckCircle2,
 } from 'lucide-react';
 
 export default function CropsPage() {
   const { profile } = useAuth();
   const { t } = useLocale();
+  const { showToast } = useToast();
+  const { invalidateDashboard, invalidateCrops } = useInvalidateFarmerData();
   const [crops, setCrops] = useState<CropOut[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const showSkeleton = useDelayedLoading(loading && crops.length === 0, 300);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -59,6 +68,93 @@ export default function CropsPage() {
     notes: '',
     location: '',
   });
+
+  // Update Crop Stage / Harvest Readiness State
+  const [editCrop, setEditCrop] = useState<CropOut | null>(null);
+  const [editForm, setEditForm] = useState<CropUpdateIn>({});
+  const [updatingCrop, setUpdatingCrop] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  // Close / Soft-Delete Crop State (Poka-Yoke)
+  const [closeTarget, setCloseTarget] = useState<CropOut | null>(null);
+  const [closeReason, setCloseReason] = useState('Harvest completed');
+  const [closingCrop, setClosingCrop] = useState(false);
+
+  const openEditCrop = (crop: CropOut, presetHarvest = false) => {
+    setEditError(null);
+    setEditCrop(crop);
+    setEditForm({
+      crop_name: crop.crop_name || '',
+      status: (presetHarvest ? 'Harvest' : (crop.status as CropStage)) || 'Sowing',
+      lifecycle_status: (presetHarvest
+        ? 'harvested'
+        : (crop.lifecycle_status as CropStatus)) || 'growing',
+      harvest_date:
+        crop.harvest_date || (presetHarvest ? new Date().toISOString().split('T')[0] : ''),
+      notes: crop.notes || '',
+      farmer_comment: crop.farmer_comment || '',
+    });
+  };
+
+  const handleUpdateCrop = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editCrop) return;
+    setEditError(null);
+    setUpdatingCrop(true);
+    try {
+      const payload: CropUpdateIn = {
+        crop_name: editForm.crop_name?.trim() || null,
+        status: editForm.status,
+        lifecycle_status: editForm.lifecycle_status,
+        harvest_date: editForm.harvest_date || null,
+        notes: editForm.notes?.trim() || null,
+        farmer_comment: editForm.farmer_comment?.trim() || null,
+      };
+      const res = await cropService.updateCrop(editCrop.id, payload);
+      if (res.data) {
+        const msg = `${res.data.crop_name || res.data.crop_type} updated to ${res.data.status}.`;
+        setSuccessMsg(msg);
+        showToast({ title: 'Crop Updated', message: msg, variant: 'success' });
+        setEditCrop(null);
+        await fetchCrops();
+        invalidateDashboard();
+        invalidateCrops();
+      }
+    } catch (err: unknown) {
+      setEditError(parseApiError(err));
+    } finally {
+      setUpdatingCrop(false);
+    }
+  };
+
+  const handleCloseCrop = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!closeTarget) return;
+    const reason = closeReason.trim();
+    if (reason.length < 3) {
+      showToast({
+        title: 'Reason Required',
+        message: 'Please enter at least 3 characters explaining why the crop is closing.',
+        variant: 'error',
+      });
+      return;
+    }
+    setClosingCrop(true);
+    try {
+      await cropService.deleteCrop(closeTarget.id, reason);
+      const msg = `${closeTarget.crop_name || closeTarget.crop_type} closed and archived.`;
+      setSuccessMsg(msg);
+      showToast({ title: 'Crop Archived', message: msg, variant: 'info' });
+      setCloseTarget(null);
+      await fetchCrops();
+      invalidateDashboard();
+      invalidateCrops();
+    } catch (err: unknown) {
+      setError(parseApiError(err));
+    } finally {
+      setClosingCrop(false);
+    }
+  };
 
   const fetchCrops = useCallback(async () => {
     setLoading(true);
@@ -128,9 +224,9 @@ export default function CropsPage() {
       if (res.data?.crop) {
         setCrops((prev) => [res.data.crop, ...prev]);
         const visitCount = res.data.visits?.length || 0;
-        setSuccessMsg(
-          `Crop "${res.data.crop.crop_name || res.data.crop.crop_type}" registered (${visitCount} agronomy visits scheduled).`
-        );
+        const msg = `Crop "${res.data.crop.crop_name || res.data.crop.crop_type}" registered (${visitCount} agronomy visits scheduled).`;
+        setSuccessMsg(msg);
+        showToast({ title: 'Crop Registered', message: msg, variant: 'success' });
         setIsRegisterOpen(false);
         setPage(1);
         setNewCrop({
@@ -293,7 +389,7 @@ export default function CropsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory pt-1">
           {['all', 'Sowing', 'Growing', 'Maturity', 'Harvest'].map((stg) => (
             <button
               key={stg}
@@ -302,7 +398,7 @@ export default function CropsPage() {
                 setStageFilter(stg);
                 setPage(1);
               }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
+              className={`snap-start px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
                 stageFilter === stg
                   ? 'bg-forest text-white shadow-xs'
                   : 'bg-canvas text-botanical-muted border border-botanical-line hover:bg-meadow'
@@ -315,7 +411,7 @@ export default function CropsPage() {
       </div>
 
       {/* Crops List */}
-      {loading ? (
+      {showSkeleton ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="p-6 rounded-2xl bg-white border border-botanical-line space-y-3">
@@ -426,22 +522,56 @@ export default function CropsPage() {
                 </div>
 
                 {/* Actions Footer */}
-                <div className="pt-4 mt-4 border-t border-botanical-line flex items-center justify-between gap-2">
-                  <span
-                    className="inline-flex items-center gap-1 text-[11px] text-botanical-faint"
-                    title="Registered crop records are permanent audit records"
-                  >
-                    <Lock className="w-3 h-3" /> Permanent
-                  </span>
+                <div className="pt-4 mt-4 border-t border-botanical-line space-y-2.5">
+                  {!crop.is_deleted ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={<Pencil className="w-3.5 h-3.5" />}
+                          onClick={() => openEditCrop(crop)}
+                        >
+                          {t('editCropStage')}
+                        </Button>
+                        {crop.status !== 'Harvest' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-canopy" />}
+                            onClick={() => openEditCrop(crop, true)}
+                          >
+                            {t('markHarvestReady')}
+                          </Button>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-600 hover:bg-red-50"
+                        leftIcon={<Archive className="w-3.5 h-3.5" />}
+                        onClick={() => {
+                          setCloseReason('Harvest completed');
+                          setCloseTarget(crop);
+                        }}
+                      >
+                        {t('closeCrop')}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-botanical-faint inline-flex items-center gap-1">
+                      <Lock className="w-3 h-3" aria-hidden="true" /> Archived Crop (Read-Only History)
+                    </div>
+                  )}
 
-                  <div className="flex items-center gap-2">
-                    <Link href={`/crops/${crop.id}`}>
+                  <div className="flex items-center justify-end gap-2">
+                    <Link href={`/crops/${crop.id}?tab=scanner`}>
                       <Button variant="secondary" size="sm" leftIcon={<ScanLine className="w-3.5 h-3.5" />}>
                         Scan
                       </Button>
                     </Link>
 
-                    <Link href={`/crops/${crop.id}`}>
+                    <Link href={`/crops/${crop.id}?tab=visits`}>
                       <Button variant="primary" size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
                         Details
                       </Button>
@@ -473,6 +603,7 @@ export default function CropsPage() {
       <Modal
         isOpen={isRegisterOpen}
         onClose={() => setIsRegisterOpen(false)}
+        closeOnBackdrop={false}
         title="Register New Crop Field"
         description="Registered records automatically generate seasonal agronomy inspection visits."
       >
@@ -482,6 +613,13 @@ export default function CropsPage() {
               {formError}
             </Alert>
           )}
+
+          <div className="p-3 rounded-xl bg-meadow/60 border border-canopy/25 text-xs text-forest flex items-start gap-2">
+            <CheckCircle2 className="w-4 h-4 text-canopy shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              <strong>Audit-Safe Tracking:</strong> Acreage and sowing date anchor your scheduled agronomy visits; you can update growth stage, harvest readiness date, and notes anytime.
+            </span>
+          </div>
 
           <Input
             label="Crop Display Name (Optional)"
@@ -588,6 +726,114 @@ export default function CropsPage() {
           </div>
         </form>
       </Modal>
+
+      {/* Update Crop Stage & Harvest Readiness Modal */}
+      {editCrop && (
+        <Modal
+          isOpen={!!editCrop}
+          onClose={() => setEditCrop(null)}
+          closeOnBackdrop={false}
+          title={`Update ${editCrop.crop_name || editCrop.crop_type}`}
+          description="Advance growth stage, set harvest readiness date, or add farmer field observations."
+        >
+          <form onSubmit={handleUpdateCrop} className="space-y-4">
+            {editError && (
+              <Alert variant="error" onDismiss={() => setEditError(null)}>
+                {editError}
+              </Alert>
+            )}
+
+            <Input
+              label="Crop Display Name"
+              value={editForm.crop_name || ''}
+              onChange={(e) => setEditForm({ ...editForm, crop_name: e.target.value })}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Select
+                label="Growth Stage"
+                value={editForm.status || 'Sowing'}
+                onChange={(e) => setEditForm({ ...editForm, status: e.target.value as CropStage })}
+              >
+                <option value="Sowing">Sowing</option>
+                <option value="Growing">Growing</option>
+                <option value="Maturity">Maturity</option>
+                <option value="Harvest">Harvest Ready</option>
+              </Select>
+
+              <Select
+                label="Lifecycle Status"
+                value={editForm.lifecycle_status || 'growing'}
+                onChange={(e) =>
+                  setEditForm({ ...editForm, lifecycle_status: e.target.value as CropStatus })
+                }
+              >
+                <option value="growing">Growing</option>
+                <option value="harvested">Harvested</option>
+                <option value="sold">Sold</option>
+                <option value="failed">Failed</option>
+              </Select>
+            </div>
+
+            <Input
+              label="Target / Actual Harvest Date"
+              type="date"
+              min={editCrop.sowing_date || undefined}
+              value={editForm.harvest_date || ''}
+              onChange={(e) => setEditForm({ ...editForm, harvest_date: e.target.value })}
+            />
+
+            <Textarea
+              label="Farmer Observation / Comment"
+              rows={2}
+              value={editForm.farmer_comment || ''}
+              onChange={(e) => setEditForm({ ...editForm, farmer_comment: e.target.value })}
+              placeholder="e.g. Boll formation strong; ready for harvest next week"
+            />
+
+            <div className="flex justify-end gap-3 pt-4 border-t border-botanical-line">
+              <Button type="button" variant="outline" size="md" onClick={() => setEditCrop(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="md" isLoading={updatingCrop}>
+                Save Crop Update
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* Close / Archive Crop Modal */}
+      {closeTarget && (
+        <Modal
+          isOpen={!!closeTarget}
+          onClose={() => setCloseTarget(null)}
+          closeOnBackdrop={false}
+          title={`Close ${closeTarget.crop_name || closeTarget.crop_type}`}
+          description="Closing archives this crop from your active fields while preserving all inspection visits and grain sales history."
+        >
+          <form onSubmit={handleCloseCrop} className="space-y-4">
+            <Textarea
+              label="Closure / Archive Reason"
+              required
+              minLength={3}
+              rows={2}
+              value={closeReason}
+              onChange={(e) => setCloseReason(e.target.value)}
+              placeholder="e.g. Harvest completed and delivered"
+            />
+
+            <div className="flex justify-end gap-3 pt-4 border-t border-botanical-line">
+              <Button type="button" variant="outline" size="md" onClick={() => setCloseTarget(null)}>
+                Keep Active
+              </Button>
+              <Button type="submit" variant="danger" size="md" isLoading={closingCrop}>
+                Confirm Close Crop
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

@@ -22,6 +22,26 @@ export interface MarketRateOut {
 
 export interface MarketRatePublic extends MarketRateOut {}
 
+export interface MarketRateHistoryPoint {
+  id: string;
+  crop_type: string;
+  grade: GrainGrade | string;
+  variety?: string | null;
+  price_per_kg: number | string;
+  price_per_qtl: number | string;
+  effective_date: string;
+}
+
+export interface YieldEstimateOut {
+  crop_type: string;
+  grade: GrainGrade | string;
+  acres: number;
+  avg_yield_kg_per_acre: number;
+  expected_yield_kg: number;
+  market_rate_per_kg?: number | null;
+  estimated_revenue?: number | null;
+}
+
 export interface GrainOfferIn {
   crop_type: string;
   grade?: GrainGrade;

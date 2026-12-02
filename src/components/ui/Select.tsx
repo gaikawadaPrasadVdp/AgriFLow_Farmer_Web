@@ -1,4 +1,6 @@
-import React from 'react';
+'use client';
+
+import React, { useId } from 'react';
 import { cn } from '@/lib/utils';
 import { ChevronDown } from 'lucide-react';
 
@@ -29,26 +31,30 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     },
     ref
   ) => {
-    const selectId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
+    const autoId = useId();
+    const selectId = id || autoId;
+    const messageId = `${selectId}-msg`;
 
     return (
       <div className="w-full space-y-1.5">
         {label && (
           <label
             htmlFor={selectId}
-            className="block text-sm font-medium text-slate-700 select-none"
+            className="block text-sm font-semibold text-forest select-none"
           >
             {label}
-            {props.required && <span className="text-red-500 ml-1">*</span>}
+            {props.required && <span className="text-red-500 ml-1" aria-hidden="true">*</span>}
           </label>
         )}
-        <div className="relative rounded-xl shadow-sm">
+        <div className="relative rounded-xl shadow-xs">
           <select
             ref={ref}
             id={selectId}
             disabled={disabled}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error || helperText ? messageId : undefined}
             className={cn(
-              'block w-full appearance-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed',
+              'block w-full appearance-none rounded-xl border border-botanical-line bg-white px-3.5 py-2.5 pr-10 text-sm text-botanical-ink placeholder:text-botanical-faint transition-colors focus:border-canopy focus:outline-none focus:ring-2 focus:ring-canopy/20 disabled:bg-canvas disabled:text-botanical-muted disabled:cursor-not-allowed',
               error && 'border-red-500 focus:border-red-500 focus:ring-red-500/20',
               className
             )}
@@ -62,14 +68,14 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
                 ))
               : children}
           </select>
-          <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+          <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-botanical-muted" aria-hidden="true">
             <ChevronDown className="w-4 h-4" />
           </div>
         </div>
         {error ? (
-          <p className="text-xs font-medium text-red-600 animate-fadeIn">{error}</p>
+          <p id={messageId} className="text-xs font-medium text-red-600 animate-fadeIn">{error}</p>
         ) : helperText ? (
-          <p className="text-xs text-slate-500">{helperText}</p>
+          <p id={messageId} className="text-xs text-botanical-muted">{helperText}</p>
         ) : null}
       </div>
     );

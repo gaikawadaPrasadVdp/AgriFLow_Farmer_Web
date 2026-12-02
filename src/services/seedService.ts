@@ -56,7 +56,7 @@ export const seedService = {
         params: {
           page,
           page_size: pageSize,
-          ...(sortBy ? { sort_by: sortBy, sort_order: sortOrder || 'desc' } : {}),
+          ...(sortBy ? { sort: sortBy, order: sortOrder || 'desc' } : {}),
         },
       }
     );

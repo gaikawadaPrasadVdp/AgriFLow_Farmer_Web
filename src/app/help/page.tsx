@@ -13,7 +13,7 @@ export default function HelpFaqPage() {
   const faqs = [
     {
       q: 'How do I register as a farmer on AgriFlow?',
-      a: 'Click "Register as Farmer" at the top of the page. Enter your full name, 10-digit mobile number, and password. You will receive an instant SMS OTP to verify your phone number. Once verified, your farmer account is activated immediately.',
+      a: 'Click "Register as Farmer" at the top of the page. Enter your full name, 10-digit mobile number, and password. You will receive an SMS verification code (OTP) to verify your phone number. Once verified, your registration is submitted and your regional manager or administrator approves your account before your first sign in.',
     },
     {
       q: 'How can I buy certified seeds?',
@@ -62,23 +62,32 @@ export default function HelpFaqPage() {
           <div className="space-y-4">
             {faqs.map((faq, idx) => {
               const isOpen = openIdx === idx;
+              const panelId = `faq-panel-${idx}`;
               return (
                 <Card
                   key={idx}
-                  className="p-0 overflow-hidden cursor-pointer transition-all hover:border-slate-300"
-                  onClick={() => setOpenIdx(isOpen ? null : idx)}
+                  className="p-0 overflow-hidden transition-[border-color,box-shadow] hover:border-canopy/50"
                 >
-                  <div className="p-5 flex items-center justify-between gap-4 select-none">
-                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-3">
-                      <HelpCircle className="w-5 h-5 text-brand-600 shrink-0" />
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    onClick={() => setOpenIdx(isOpen ? null : idx)}
+                    className="w-full p-5 flex items-center justify-between gap-4 text-left select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-canopy"
+                  >
+                    <h3 className="text-base font-bold text-forest flex items-center gap-3">
+                      <HelpCircle className="w-5 h-5 text-canopy shrink-0" aria-hidden="true" />
                       {faq.q}
                     </h3>
-                    <div className="p-1 rounded-lg text-slate-400 shrink-0">
-                      {isOpen ? <ChevronUp className="w-5 h-5 text-brand-600" /> : <ChevronDown className="w-5 h-5" />}
-                    </div>
-                  </div>
+                    <span className="p-1 rounded-lg text-botanical-muted shrink-0" aria-hidden="true">
+                      {isOpen ? <ChevronUp className="w-5 h-5 text-canopy" /> : <ChevronDown className="w-5 h-5" />}
+                    </span>
+                  </button>
                   {isOpen && (
-                    <div className="px-5 pb-5 pt-1 text-sm text-slate-600 leading-relaxed border-t border-slate-100 animate-fadeIn">
+                    <div
+                      id={panelId}
+                      className="px-5 pb-5 pt-2 text-sm text-botanical-muted leading-relaxed border-t border-botanical-line animate-fadeIn"
+                    >
                       {faq.a}
                     </div>
                   )}

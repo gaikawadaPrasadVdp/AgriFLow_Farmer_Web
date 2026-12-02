@@ -60,7 +60,7 @@ export default function ServicesPage() {
         'Secure direct-to-bank account transfers',
       ],
       link: '/market-rates',
-      cta: 'Check Today&apos;s Mandi Rates',
+      cta: "Check Today's Mandi Rates",
     },
   ];
 

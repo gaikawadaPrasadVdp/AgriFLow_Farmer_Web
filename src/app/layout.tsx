@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Fraunces, Manrope, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
-import { AuthProvider, LocaleProvider, NotificationProvider, QueryProvider } from '@/context';
+import { AuthProvider, LocaleProvider, NotificationProvider, QueryProvider, ThemeProvider, ToastProvider } from '@/context';
 
 const fraunces = Fraunces({
   subsets: ['latin'],
@@ -38,17 +38,22 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${fraunces.variable} ${manrope.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-canvas text-botanical-ink antialiased flex flex-col font-sans">
+      <body className="min-h-screen bg-canvas text-botanical-ink antialiased flex flex-col font-sans transition-colors duration-200">
         <QueryProvider>
-          <LocaleProvider>
-            <AuthProvider>
-              <NotificationProvider>
-                {children}
-              </NotificationProvider>
-            </AuthProvider>
-          </LocaleProvider>
+          <ThemeProvider>
+            <LocaleProvider>
+              <ToastProvider>
+                <AuthProvider>
+                  <NotificationProvider>
+                    {children}
+                  </NotificationProvider>
+                </AuthProvider>
+              </ToastProvider>
+            </LocaleProvider>
+          </ThemeProvider>
         </QueryProvider>
       </body>
     </html>
