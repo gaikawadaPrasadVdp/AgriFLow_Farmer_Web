@@ -113,8 +113,26 @@ apiClient.interceptors.response.use(
       } catch (refreshErr) {
         processQueue(refreshErr);
         clearStoredAuth();
-        if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
-          window.location.href = '/login?session_expired=true';
+        if (typeof window !== 'undefined') {
+          const path = window.location.pathname;
+          const publicPaths = new Set([
+            '/',
+            '/about',
+            '/contact',
+            '/seeds',
+            '/seeds-catalog',
+            '/market-rates',
+            '/help',
+            '/privacy',
+            '/terms',
+            '/services',
+            '/register',
+            '/forgot-password',
+            '/login',
+          ]);
+          if (!publicPaths.has(path) && !path.startsWith('/login')) {
+            window.location.href = '/login?session_expired=true';
+          }
         }
         return Promise.reject(refreshErr);
       } finally {
