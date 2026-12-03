@@ -7,6 +7,11 @@ import {
   farmerProfileSchema,
   grainOfferSchema,
   seedPurchaseSchema,
+  validateFullNameMessage,
+  validateFutureOrTodayDateMessage,
+  validateIndianMobileMessage,
+  validateSowingDateMessage,
+  validateUploadFile,
 } from '@/lib/validations';
 
 describe('Zod form schemas', () => {
@@ -97,5 +102,32 @@ describe('Zod form schemas', () => {
       confirm_password: 'DifferentPassword123',
     });
     expect(mismatch.success).toBe(false);
+  });
+
+  it('enforces Farmer App mobile [6-9], seed 50kg cap, and bank no-mask rules', () => {
+    const maskedBank = bankChangeSchema.safeParse({
+      bank_name: 'SBI',
+      account_number: '****1234',
+      ifsc_code: 'SBIN0001234',
+    });
+    expect(maskedBank.success).toBe(false);
+
+    const overMaxSeed = seedPurchaseSchema.safeParse({
+      seed_id: 'seed-1',
+      quantity_kg: 55,
+      grade: 'A',
+    });
+    expect(overMaxSeed.success).toBe(false);
+
+    expect(validateIndianMobileMessage('5123456789')).toMatch(/starting with 6–9/);
+    expect(validateIndianMobileMessage('+91 98765-43210')).toBeNull();
+    expect(validateFullNameMessage('Ramesh123')).toMatch(/numbers or special symbols/);
+    expect(validateSowingDateMessage('1995-01-01')).toMatch(/year 2000/);
+    expect(validateFutureOrTodayDateMessage('2020-01-01', 'Pickup date')).toMatch(/past/);
+
+    const oversizedAvatar = new File([new Uint8Array(3 * 1024 * 1024)], 'avatar.png', { type: 'image/png' });
+    expect(validateUploadFile(oversizedAvatar, 'avatar')).toMatch(/2 MB/);
+    const invalidTxt = new File(['bad'], 'notes.txt', { type: 'text/plain' });
+    expect(validateUploadFile(invalidTxt, 'document')).toMatch(/Unsupported file type/);
   });
 });

@@ -16,5 +16,12 @@
   "type_seed_purchase": "बीज खरीद",
   "type_grain_sale": "अनाज बिक्री भुगतान",
   "type_storage_fee": "गोदाम शुल्क",
-  "type_refund": "रिफंड"
+  "type_refund": "रिफंड",
+  "totalEarnedLabel": "कुल आय",
+  "totalSpentLabel": "कुल खर्च",
+  "totalEntriesLabel": "प्रविष्टियाँ",
+  "downloadStatementPdf": "स्टेटमेंट PDF",
+  "transactionDetailsTitle": "लेन-देन विवरण",
+  "fromDateLabel": "प्रारंभ तिथि",
+  "toDateLabel": "अंतिम तिथि"
 }

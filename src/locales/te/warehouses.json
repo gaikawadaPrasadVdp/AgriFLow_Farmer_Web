@@ -20,5 +20,13 @@
   "noBookingsYet": "ఇంకా గిడ్డంగి బుకింగ్‌లు లేవు",
   "noBookingsDesc": "మీ కోత సరుకును సురక్షితంగా నిల్వ చేయడానికి గిడ్డంగి స్లాట్‌ను బుక్ చేయండి.",
   "warehouseLocation": "ప్రాంతం",
-  "bookingReference": "బుకింగ్ ID"
+  "bookingReference": "బుకింగ్ ID",
+  "warehouseDetailsTitle": "గిడ్డంగి వివరాలు",
+  "upcomingSlotsLabel": "రాబోయే డ్రాప్-ఆఫ్ స్లాట్లు",
+  "selectSlotBtn": "స్లాట్ ఎంచుకోండి",
+  "availableCapOnly": "ఖాళీ ఉన్నవి మాత్రమే",
+  "filterActiveBookings": "యాక్టివ్",
+  "filterCompletedBookings": "పూర్తయిన / రద్దయినవి",
+  "bookingDetailsTitle": "బుకింగ్ వివరాలు",
+  "duplicateBookingWarning": "ఈ తేదీకి ఈ గిడ్డంగిలో మీకు ఇప్పటికే యాక్టివ్ బుకింగ్ ఉంది."
 }

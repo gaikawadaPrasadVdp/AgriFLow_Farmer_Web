@@ -31,5 +31,16 @@
   "pushAlertsDesc": "Receive instant browser alerts for order approvals and grain payouts.",
   "enablePushBtn": "Enable Push Alerts",
   "preferredLanguageTitle": "Portal Language",
-  "preferredLanguageDesc": "Choose your preferred language across the entire AgriFlow portal."
+  "preferredLanguageDesc": "Choose your preferred language across the entire AgriFlow portal.",
+  "personalInfoTab": "Personal Information",
+  "agriDetailsTab": "Agricultural Details",
+  "documentsTab": "Required Documents",
+  "noBankLinkedTitle": "No Bank Account Linked",
+  "noBankLinkedDesc": "Add your bank account to receive direct payouts from grain sales.",
+  "soilTypeLabel": "Soil Type",
+  "irrigationTypeLabel": "Irrigation Type",
+  "primaryCropLabel": "Primary Crop",
+  "secondaryCropLabel": "Secondary Crop",
+  "confirmAccountNumberLabel": "Confirm Account Number",
+  "legalSupportTitle": "Help, Support & Legal"
 }

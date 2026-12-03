@@ -30,5 +30,14 @@
   "healthStatusLabel": "ఆరోగ్య స్థితి",
   "estimatedYieldLabel": "అంచనా దిగుబడి",
   "deleteCropBtn": "పంట తొలగించండి",
-  "confirmCloseCrop": "మీరు ఈ పంట చక్రాన్ని మూసివేయాలనుకుంటున్నారా?"
+  "confirmCloseCrop": "మీరు ఈ పంట చక్రాన్ని మూసివేయాలనుకుంటున్నారా?",
+  "registeredLandholding": "నమోదైన భూమి వివరాలు",
+  "editLand": "భూమిని సవరించండి",
+  "editLandholdingTitle": "మొత్తం భూమి విస్తీర్ణాన్ని అప్‌డేట్ చేయండి",
+  "totalLandLabel": "మొత్తం భూమి",
+  "cultivatedLandLabel": "సాగులో ఉన్నది",
+  "availableLandLabel": "అందుబాటులో ఉన్నది",
+  "harvestedLandLabel": "కోత పూర్తయినది",
+  "customCropNameLabel": "పంట పేరు (ఇతర)",
+  "plotLocationLabel": "పొలం ప్రాంతం / గ్రామం"
 }

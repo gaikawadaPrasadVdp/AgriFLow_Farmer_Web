@@ -58,8 +58,9 @@ export function Alert({
       </div>
       {onDismiss && (
         <button
+          type="button"
           onClick={onDismiss}
-          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-black/5 transition-colors"
+          className="p-1 rounded-lg text-botanical-muted hover:text-forest hover:bg-black/5 transition-colors"
           aria-label="Dismiss alert"
         >
           <X className="w-4 h-4" />

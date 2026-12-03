@@ -30,5 +30,14 @@
   "healthStatusLabel": "Health Status",
   "estimatedYieldLabel": "Estimated Yield",
   "deleteCropBtn": "Delete Crop",
-  "confirmCloseCrop": "Are you sure you want to close this crop cycle?"
+  "confirmCloseCrop": "Are you sure you want to close this crop cycle?",
+  "registeredLandholding": "Registered Landholding",
+  "editLand": "Edit Land",
+  "editLandholdingTitle": "Update Total Landholding",
+  "totalLandLabel": "Total Land",
+  "cultivatedLandLabel": "Cultivated",
+  "availableLandLabel": "Available",
+  "harvestedLandLabel": "Harvested / Free",
+  "customCropNameLabel": "Custom Crop Name",
+  "plotLocationLabel": "Plot Location / Village"
 }

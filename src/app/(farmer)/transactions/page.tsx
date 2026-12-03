@@ -10,6 +10,7 @@ import {
   Badge,
   Input,
   Select,
+  Modal,
   Skeleton,
   TableSkeleton,
   Alert,
@@ -18,7 +19,7 @@ import {
 } from '@/components/ui';
 import { formatCurrency, formatDateTime, parseApiError, safeArray } from '@/lib/utils';
 import { useDelayedLoading } from '@/lib/useDelayedLoading';
-import { downloadTransactionReceiptPdf } from '@/lib/invoicePdf';
+import { downloadTransactionReceiptPdf, downloadTransactionStatementPdf } from '@/lib/invoicePdf';
 import { ReceiptText, ArrowDownLeft, ArrowUpRight, RefreshCw, Search, FileDown, Download } from 'lucide-react';
 
 export default function FarmerTransactionsPage() {
@@ -26,8 +27,10 @@ export default function FarmerTransactionsPage() {
   const { t, tStatus, locale } = useLocale();
   const [transactions, setTransactions] = useState<TransactionOut[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [exporting, setExporting] = useState<boolean>(false);
   const showSkeleton = useDelayedLoading(loading && transactions.length === 0, 300);
   const [error, setError] = useState<string | null>(null);
+  const [selectedTxn, setSelectedTxn] = useState<TransactionOut | null>(null);
 
   // Filters, sorting, pagination
   const [page, setPage] = useState(1);
@@ -63,7 +66,7 @@ export default function FarmerTransactionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, fromDate, toDate, directionFilter, search, sortBy, sortOrder]);
+  }, [page, pageSize, fromDate, toDate, directionFilter, search, sortBy, sortOrder, t]);
 
   useEffect(() => {
     fetchTransactions();
@@ -92,30 +95,91 @@ export default function FarmerTransactionsPage() {
     .filter((t) => t.direction === 'debit')
     .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
 
-  const handleExportCsv = () => {
-    if (visibleTransactions.length === 0) return;
-    const escapeCsv = (val: unknown) => {
-      const s = String(val ?? '').replace(/\r?\n/g, ' ');
-      return `"${s.replace(/"/g, '""')}"`;
-    };
-    const headers = ['Reference', 'Type', 'Description', 'Direction', 'Amount', 'Status', 'Date'];
-    const rows = visibleTransactions.map((txn) => [
-      txn.invoice_number || txn.transaction_id || txn.id,
-      txn.reference_type,
-      txn.description || txn.reference_type,
-      txn.direction,
-      txn.amount,
-      txn.status,
-      txn.created_at,
-    ]);
-    const csv = [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `AgriFlow_Transactions_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const fetchAllMatchingTransactions = async (): Promise<TransactionOut[]> => {
+    if (totalPages <= 1) return visibleTransactions;
+    const all: TransactionOut[] = [];
+    const maxPages = Math.min(totalPages, 20);
+    for (let p = 1; p <= maxPages; p++) {
+      const res = await transactionService.getTransactions({
+        page: p,
+        pageSize: 50,
+        fromDate: fromDate || undefined,
+        toDate: toDate || undefined,
+        direction: directionFilter !== 'all' ? directionFilter : undefined,
+        search,
+        sortBy,
+        sortOrder,
+      });
+      const chunk = safeArray<TransactionOut>(res.data);
+      all.push(...chunk);
+      if (chunk.length < 50) break;
+    }
+    return directionFilter === 'all'
+      ? all
+      : all.filter((item) => item.direction === directionFilter);
+  };
+
+  const handleExportCsv = async () => {
+    if (visibleTransactions.length === 0 || exporting) return;
+    setExporting(true);
+    try {
+      const allRows = await fetchAllMatchingTransactions();
+      const escapeCsv = (val: unknown) => {
+        const s = String(val ?? '').replace(/\r?\n/g, ' ');
+        return `"${s.replace(/"/g, '""')}"`;
+      };
+      const headers = ['Reference', 'Type', 'Description', 'Direction', 'Amount', 'Status', 'Date'];
+      const rows = allRows.map((txn) => [
+        txn.invoice_number || txn.transaction_id || txn.id,
+        txn.reference_type,
+        txn.description || txn.reference_type,
+        txn.direction,
+        txn.amount,
+        txn.status,
+        txn.created_at,
+      ]);
+      const csv = [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `AgriFlow_Transactions_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      setError(parseApiError(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportStatementPdf = async () => {
+    if (visibleTransactions.length === 0 || exporting) return;
+    setExporting(true);
+    try {
+      const allRows = await fetchAllMatchingTransactions();
+      const earned = allRows
+        .filter((x) => x.direction === 'credit')
+        .reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
+      const spent = allRows
+        .filter((x) => x.direction === 'debit')
+        .reduce((acc, c) => acc + (Number(c.amount) || 0), 0);
+      downloadTransactionStatementPdf({
+        locale,
+        farmerName: profile?.name,
+        farmerCode: profile?.farmer_code,
+        farmerPhone: profile?.phone,
+        farmerVillage: profile?.village,
+        farmerDistrict: profile?.district,
+        totalEarned: earned,
+        totalSpent: spent,
+        transactions: allRows,
+      });
+    } catch (err: unknown) {
+      setError(parseApiError(err));
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -132,12 +196,21 @@ export default function FarmerTransactionsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="md"
+            onClick={handleExportStatementPdf}
+            disabled={visibleTransactions.length === 0 || exporting}
+            leftIcon={<FileDown className="w-4 h-4" />}
+          >
+            {t('downloadStatementPdf')}
+          </Button>
           <Button
             variant="outline"
             size="md"
             onClick={handleExportCsv}
-            disabled={visibleTransactions.length === 0}
+            disabled={visibleTransactions.length === 0 || exporting}
             leftIcon={<Download className="w-4 h-4" />}
           >
             CSV
@@ -208,7 +281,7 @@ export default function FarmerTransactionsPage() {
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-36">
             <Select
-              label={t('transactionTypeCol')}
+              label={locale === 'en' ? 'Entry Type' : t('transactionTypeCol')}
               value={directionFilter}
               onChange={(e) => {
                 setDirectionFilter(e.target.value as 'all' | 'credit' | 'debit');
@@ -221,7 +294,7 @@ export default function FarmerTransactionsPage() {
             </Select>
           </div>
           <Input
-            label={t('dateCol')}
+            label={t('fromDateLabel')}
             type="date"
             value={fromDate}
             onChange={(e) => {
@@ -230,7 +303,7 @@ export default function FarmerTransactionsPage() {
             }}
           />
           <Input
-            label={t('dateCol')}
+            label={t('toDateLabel')}
             type="date"
             min={fromDate || undefined}
             value={toDate}
@@ -262,9 +335,9 @@ export default function FarmerTransactionsPage() {
         <TableSkeleton rows={5} />
       ) : visibleTransactions.length === 0 ? (
         <Card className="p-12 text-center space-y-3">
-          <ReceiptText className="w-12 h-12 text-slate-300 mx-auto" />
-          <h3 className="font-bold text-slate-800">{t('noTransactionsTitle')}</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+          <ReceiptText className="w-12 h-12 text-botanical-faint mx-auto" />
+          <h3 className="font-bold text-forest">{t('noTransactionsTitle')}</h3>
+          <p className="text-xs text-botanical-muted max-w-sm mx-auto">
             {t('noTransactionsDesc')}
           </p>
         </Card>
@@ -304,27 +377,31 @@ export default function FarmerTransactionsPage() {
                 {visibleTransactions.map((txn) => {
                   const isCredit = txn.direction === 'credit';
                   return (
-                    <tr key={txn.id} className="hover:bg-slate-50/80 transition-colors">
+                    <tr
+                      key={txn.id}
+                      onClick={() => setSelectedTxn(txn)}
+                      className="hover:bg-canvas/70 transition-colors cursor-pointer"
+                    >
                       <td className="px-6 py-4">
-                        <span className="font-bold text-xs text-slate-900 block">
+                        <span className="font-mono font-bold text-xs text-forest block">
                           {txn.invoice_number || txn.transaction_id || `#${txn.id.slice(0, 8)}`}
                         </span>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[11px] text-botanical-faint">
                           {t(`type_${txn.reference_type}`) !== `type_${txn.reference_type}`
                             ? t(`type_${txn.reference_type}`)
                             : txn.reference_type.replace('_', ' ')}
                         </span>
                       </td>
-                      <td className="px-6 py-4 font-medium text-slate-800">
+                      <td className="px-6 py-4 font-medium text-forest">
                         {txn.description || txn.reference_type}
                       </td>
-                      <td className="px-6 py-4 text-xs text-slate-500">
+                      <td className="px-6 py-4 text-xs text-botanical-muted">
                         {formatDateTime(txn.created_at, locale)}
                       </td>
                       <td className="px-6 py-4">
                         <span
-                          className={`font-black text-base flex items-center gap-1 ${
-                            isCredit ? 'text-emerald-700' : 'text-slate-900'
+                          className={`font-mono font-bold text-base tabular-nums flex items-center gap-1 ${
+                            isCredit ? 'text-canopy-deep' : 'text-forest'
                           }`}
                         >
                           {isCredit ? '+' : '-'}
@@ -345,7 +422,7 @@ export default function FarmerTransactionsPage() {
                           {tStatus(txn.status)}
                         </Badge>
                       </td>
-                      <td className="px-6 py-4 text-right">
+                      <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                         <Button
                           variant="ghost"
                           size="sm"
@@ -385,6 +462,79 @@ export default function FarmerTransactionsPage() {
           />
         </div>
       )}
+
+      {/* Transaction Details Modal (matches account_screen.dart) */}
+      <Modal
+        isOpen={Boolean(selectedTxn)}
+        onClose={() => setSelectedTxn(null)}
+        title={t('transactionDetailsTitle')}
+        description={
+          selectedTxn
+            ? selectedTxn.invoice_number || selectedTxn.transaction_id || `#${selectedTxn.id.slice(0, 8)}`
+            : undefined
+        }
+        maxWidth="md"
+      >
+        {selectedTxn && (
+          <div className="space-y-4 text-xs">
+            <div className="p-4 rounded-2xl bg-forest text-white flex items-center justify-between">
+              <div>
+                <span className="text-meadow/75 block uppercase text-[10px] font-bold">
+                  {selectedTxn.direction === 'credit' ? t('totalCredits') : t('totalDebits')}
+                </span>
+                <span className="font-mono text-2xl font-bold">
+                  {selectedTxn.direction === 'credit' ? '+' : '-'}
+                  {formatCurrency(selectedTxn.amount, locale)}
+                </span>
+              </div>
+              <Badge variant={selectedTxn.status === 'completed' ? 'success' : 'warning'}>
+                {tStatus(selectedTxn.status)}
+              </Badge>
+            </div>
+
+            <div className="space-y-2.5 p-4 rounded-2xl bg-canvas border border-botanical-line">
+              <div className="flex justify-between gap-4">
+                <span className="text-botanical-muted">{t('transactionTypeCol')}</span>
+                <strong className="text-forest">
+                  {t(`type_${selectedTxn.reference_type}`) !== `type_${selectedTxn.reference_type}`
+                    ? t(`type_${selectedTxn.reference_type}`)
+                    : selectedTxn.reference_type}
+                </strong>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-botanical-muted">{t('dateCol')}</span>
+                <strong className="font-mono text-forest">{formatDateTime(selectedTxn.created_at, locale)}</strong>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-botanical-muted">{t('descriptionCol')}</span>
+                <strong className="text-forest text-right">{selectedTxn.description || '—'}</strong>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-botanical-line">
+              <Button variant="outline" size="sm" onClick={() => setSelectedTxn(null)}>
+                {t('close')}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<FileDown className="w-4 h-4" />}
+                onClick={() =>
+                  downloadTransactionReceiptPdf({
+                    ...selectedTxn,
+                    locale,
+                    farmerName: profile?.name,
+                    farmerPhone: profile?.phone,
+                    farmerCode: profile?.farmer_code,
+                  })
+                }
+              >
+                {t('downloadReceipt')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

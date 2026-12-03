@@ -16,18 +16,12 @@ import {
   KeyRound,
   ArrowLeft,
 } from 'lucide-react';
-import { parseApiError } from '@/lib/utils';
-import { useLocale } from '@/context/LocaleContext';
-
-function normalizeIndianPhone(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
-  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
-  return digits;
-}
+import { parseApiError, normalizeIndianPhone } from '@/lib/utils';
+import { useLocale, type LocaleCode } from '@/context/LocaleContext';
+import { validateFullNameMessage, validateIndianMobileMessage } from '@/lib/validations';
 
 export default function FarmerRegisterPage() {
-  const { t } = useLocale();
+  const { t, locale, setLocale } = useLocale();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -47,21 +41,25 @@ export default function FarmerRegisterPage() {
     setError(null);
     setSuccessMsg(null);
 
+    const nameErr = validateFullNameMessage(name, 'Farmer full name');
+    if (nameErr) {
+      setError(nameErr);
+      return;
+    }
+
+    const phoneErr = validateIndianMobileMessage(phone);
+    if (phoneErr) {
+      setError(phoneErr);
+      return;
+    }
     const cleanPhone = normalizeIndianPhone(phone);
-    if (name.trim().length < 2) {
-      setError('Please enter your full name (at least 2 characters).');
-      return;
-    }
-    if (!/^\d{10}$/.test(cleanPhone)) {
-      setError('Please enter a valid 10-digit mobile number.');
-      return;
-    }
+
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError('Please enter a valid email address.');
       return;
     }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
+    if (password.length < 8 || !/(?=.*[A-Za-z])(?=.*\d)/.test(password)) {
+      setError('Password must be at least 8 characters and include at least one letter and one number.');
       return;
     }
     if (password !== confirmPassword) {
@@ -125,47 +123,67 @@ export default function FarmerRegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-950 to-brand-950 flex flex-col justify-between p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-forest text-white flex flex-col justify-between p-4 sm:p-6 lg:p-8 relative overflow-hidden">
+      <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-canopy/20 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-amberwarm/10 blur-3xl pointer-events-none" />
+
       {/* Top Navbar Brand */}
-      <div className="max-w-7xl w-full mx-auto flex items-center justify-between">
+      <div className="max-w-7xl w-full mx-auto flex items-center justify-between relative z-10">
         <Link href="/" className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-harvest-500 flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
+          <div className="w-10 h-10 rounded-xl bg-canopy flex items-center justify-center text-amberwarm shadow-md group-hover:scale-105 transition-transform">
             <Sprout className="w-5 h-5" />
           </div>
           <div>
-            <span className="text-xl font-black text-white tracking-tight">
-              Agri<span className="text-brand-400">Flow</span>
+            <span className="font-display text-xl font-bold text-white tracking-tight">
+              {t('brandName')}
             </span>
-            <span className="ml-2 text-[10px] uppercase font-bold tracking-wider bg-brand-900 text-brand-300 px-1.5 py-0.5 rounded border border-brand-700/50">
-              Farmer
+            <span className="ml-2 text-[10px] uppercase font-bold tracking-wider bg-forest-soft text-canopy-light px-1.5 py-0.5 rounded border border-canopy/40">
+              AgriFlow
             </span>
           </div>
         </Link>
 
-        <Link href="/login">
-          <Button variant="ghost" size="sm" className="text-slate-300 hover:text-white hover:bg-slate-800">
-            Already registered? Sign In
-          </Button>
-        </Link>
+        <div className="flex items-center gap-3">
+          <div className="inline-flex rounded-xl bg-forest-soft border border-canopy/30 p-0.5">
+            {(['en', 'te', 'hi'] as LocaleCode[]).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLocale(code)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+                  locale === code ? 'bg-amberwarm text-forest' : 'text-meadow/75 hover:text-white'
+                }`}
+              >
+                {code === 'en' ? 'EN' : code === 'te' ? 'తెలుగు' : 'हिन्दी'}
+              </button>
+            ))}
+          </div>
+
+          <Link href="/login">
+            <Button variant="ghost" size="sm" className="text-meadow hover:text-white hover:bg-forest-soft">
+              Already registered? Sign In
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Main Registration Card */}
-      <div className="max-w-lg w-full mx-auto my-8 animate-scaleUp">
-        <Card className="p-8 bg-white/95 backdrop-blur-xl border border-slate-200/80 shadow-2xl rounded-3xl">
+      <div className="max-w-lg w-full mx-auto my-8 animate-scaleUp relative z-10">
+        <Card className="p-8 bg-white border border-botanical-line shadow-2xl rounded-3xl">
           <div className="text-center space-y-2 mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-brand-50 text-brand-700 flex items-center justify-center mx-auto mb-3">
+            <div className="w-12 h-12 rounded-2xl bg-meadow text-forest flex items-center justify-center mx-auto mb-3">
               <UserPlus className="w-6 h-6" />
             </div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Register New Farmer</h1>
-            <p className="text-xs text-slate-500">
-              Join thousands of farmers benefiting from Sri Siva Sai Seeds high-germination hybrids and live mandi rates.
+            <h1 className="font-display text-2xl font-bold text-forest tracking-tight">{t('registerHeading')}</h1>
+            <p className="text-xs text-botanical-muted">
+              {t('registerSub')}
             </p>
 
             {/* Step indicator */}
             <div className="flex items-center justify-center gap-2 pt-2">
-              <div className={`w-8 h-1.5 rounded-full ${step >= 1 ? 'bg-brand-600' : 'bg-slate-200'}`} />
-              <div className={`w-8 h-1.5 rounded-full ${step >= 2 ? 'bg-brand-600' : 'bg-slate-200'}`} />
-              <div className={`w-8 h-1.5 rounded-full ${step >= 3 ? 'bg-emerald-600' : 'bg-slate-200'}`} />
+              <div className={`w-8 h-1.5 rounded-full ${step >= 1 ? 'bg-canopy' : 'bg-meadow'}`} />
+              <div className={`w-8 h-1.5 rounded-full ${step >= 2 ? 'bg-canopy' : 'bg-meadow'}`} />
+              <div className={`w-8 h-1.5 rounded-full ${step >= 3 ? 'bg-canopy-deep' : 'bg-meadow'}`} />
             </div>
           </div>
 
@@ -243,7 +261,7 @@ export default function FarmerRegisterPage() {
                 type="submit"
                 variant="primary"
                 size="lg"
-                className="w-full font-bold shadow-lg shadow-brand-600/20"
+                className="w-full font-bold shadow-lg shadow-forest/20"
                 isLoading={loading}
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
@@ -254,13 +272,13 @@ export default function FarmerRegisterPage() {
 
           {step === 2 && (
             <form onSubmit={handleCompleteRegistration} className="space-y-4 animate-fadeIn">
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
-                <div className="font-semibold text-slate-900">Registration Details:</div>
+              <div className="p-4 rounded-2xl bg-canvas border border-botanical-line text-xs text-botanical-ink space-y-1">
+                <div className="font-semibold text-forest">Registration Details:</div>
                 <div>Name: <strong>{name}</strong></div>
                 <div>Phone: <strong>+91 {normalizeIndianPhone(phone)}</strong></div>
                 {sandboxOtp && (
-                  <div className="text-brand-700 font-semibold pt-1">
-                    Dev / Sandbox OTP: <code className="px-1.5 py-0.5 rounded bg-brand-100">{sandboxOtp}</code>
+                  <div className="text-canopy-deep font-semibold pt-1">
+                    Dev / Sandbox OTP: <code className="px-1.5 py-0.5 rounded bg-meadow">{sandboxOtp}</code>
                   </div>
                 )}
               </div>
@@ -291,7 +309,7 @@ export default function FarmerRegisterPage() {
                   type="submit"
                   variant="primary"
                   size="lg"
-                  className="flex-1 font-bold shadow-lg shadow-brand-600/20"
+                  className="flex-1 font-bold shadow-lg shadow-forest/20"
                   isLoading={loading}
                   rightIcon={<CheckCircle2 className="w-4 h-4" />}
                 >
@@ -303,11 +321,11 @@ export default function FarmerRegisterPage() {
 
           {step === 3 && (
             <div className="text-center space-y-4 py-4 animate-fadeIn">
-              <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <div className="w-16 h-16 rounded-full bg-meadow text-canopy-deep flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-9 h-9" />
               </div>
-              <h3 className="text-xl font-black text-slate-900">Application Submitted!</h3>
-              <p className="text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
+              <h3 className="font-display text-xl font-bold text-forest">Application Submitted!</h3>
+              <p className="text-xs text-botanical-muted leading-relaxed max-w-sm mx-auto">
                 {successMsg ||
                   'Your farmer account is pending regional manager or admin approval. Once approved, sign in with your mobile number and password.'}
               </p>
@@ -319,22 +337,22 @@ export default function FarmerRegisterPage() {
             </div>
           )}
 
-          <div className="mt-6 pt-5 border-t border-slate-100 flex items-center gap-2 text-[11px] text-slate-500">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="mt-6 pt-5 border-t border-botanical-line flex items-center gap-2 text-[11px] text-botanical-muted">
+            <ShieldCheck className="w-4 h-4 text-canopy shrink-0" />
             <span>Exclusively for Farmers. All data is protected under Sri Siva Sai Seeds KYC.</span>
           </div>
         </Card>
 
-        <p className="text-center text-xs text-slate-400 mt-5">
+        <p className="text-center text-xs text-meadow/80 mt-5">
           Already registered?{' '}
-          <Link href="/login" className="font-bold text-brand-400 hover:text-brand-300 underline underline-offset-4">
+          <Link href="/login" className="font-bold text-amberwarm hover:underline underline-offset-4">
             Sign in here
           </Link>
         </p>
       </div>
 
-      <div className="text-center text-xs text-slate-500">
-        Sri Siva Sai Seeds Farmer Support: <strong>1800-425-7890</strong> (Toll-Free)
+      <div className="text-center text-xs text-meadow/75 relative z-10">
+        Sri Siva Sai Seeds Farmer Support: <strong className="text-white">+91 9502662924</strong> • Toll-Free: <strong className="text-white">1800-425-7890</strong>
       </div>
     </div>
   );

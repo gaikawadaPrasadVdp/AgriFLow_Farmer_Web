@@ -30,5 +30,14 @@
   "healthStatusLabel": "स्वास्थ्य स्थिति",
   "estimatedYieldLabel": "अनुमानित उपज",
   "deleteCropBtn": "फसल हटाएं",
-  "confirmCloseCrop": "क्या आप वाकई इस फसल चक्र को बंद करना चाहते हैं?"
+  "confirmCloseCrop": "क्या आप वाकई इस फसल चक्र को बंद करना चाहते हैं?",
+  "registeredLandholding": "पंजीकृत भूमि क्षेत्र",
+  "editLand": "भूमि संपादित करें",
+  "editLandholdingTitle": "कुल भूमि क्षेत्रफल अपडेट करें",
+  "totalLandLabel": "कुल भूमि",
+  "cultivatedLandLabel": "बुवाई क्षेत्र",
+  "availableLandLabel": "उपलब्ध भूमि",
+  "harvestedLandLabel": "कटाई हो चुकी / खाली",
+  "customCropNameLabel": "फसल का नाम (अन्य)",
+  "plotLocationLabel": "खेत का स्थान / गाँव"
 }

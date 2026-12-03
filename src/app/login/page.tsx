@@ -4,9 +4,10 @@ import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth, useLocale, LocaleCode } from '@/context';
-import { Card, Input, Button, Alert } from '@/components/ui';
-import { Phone, Lock, LogIn, ArrowRight, ShieldCheck, UserPlus } from 'lucide-react';
+import { Card, Input, Button, Alert, Modal } from '@/components/ui';
+import { Phone, Lock, LogIn, ArrowRight, ShieldCheck, UserPlus, MapPin, HelpCircle, PhoneCall, ExternalLink } from 'lucide-react';
 import { normalizeIndianPhone, parseApiError } from '@/lib/utils';
+import { validateIndianMobileMessage } from '@/lib/validations';
 
 function FarmerLoginForm() {
   const { login } = useAuth();
@@ -20,6 +21,7 @@ function FarmerLoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [showGetAccess, setShowGetAccess] = useState(false);
 
   useEffect(() => {
     if (searchParams?.get('session_expired') === 'true') {
@@ -28,14 +30,12 @@ function FarmerLoginForm() {
   }, [searchParams]);
 
   const validatePhone = (raw: string): string | undefined => {
-    const clean = normalizeIndianPhone(raw);
-    if (clean.length < 8) return t('validationInvalidPhone');
-    return undefined;
+    return validateIndianMobileMessage(raw) ?? undefined;
   };
 
   const validatePassword = (raw: string): string | undefined => {
-    if (!raw) return t('validationRequired');
-    if (raw.length < 6) return t('validationRequired');
+    if (!raw.trim()) return 'Password is required';
+    if (raw.length < 6) return 'Password must be at least 6 characters';
     return undefined;
   };
 
@@ -251,9 +251,24 @@ function FarmerLoginForm() {
               </Button>
             </form>
 
-            <div className="mt-6 pt-5 border-t border-botanical-line flex items-center gap-2 text-[11px] text-botanical-muted">
-              <ShieldCheck className="w-4 h-4 text-canopy shrink-0" />
-              <span>Dedicated portal for Farmers. Regional Office staff use the Admin portal.</span>
+            <div className="mt-5 pt-4 border-t border-botanical-line space-y-3">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setShowGetAccess(true)}
+                  className="inline-flex items-center gap-1.5 font-semibold text-canopy hover:text-canopy-deep transition-colors"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  No credentials? Get access
+                </button>
+                <Link href="/register" className="font-bold text-forest hover:underline">
+                  Self-register →
+                </Link>
+              </div>
+              <div className="flex items-center gap-2 text-[11px] text-botanical-muted">
+                <ShieldCheck className="w-4 h-4 text-canopy shrink-0" />
+                <span>Dedicated portal for Farmers. Regional Office staff use the Admin portal.</span>
+              </div>
             </div>
           </Card>
 
@@ -266,9 +281,64 @@ function FarmerLoginForm() {
         </div>
       </div>
 
+      <Modal
+        isOpen={showGetAccess}
+        onClose={() => setShowGetAccess(false)}
+        title={t('getAccessTitle')}
+        description={t('getAccessDesc')}
+        maxWidth="md"
+      >
+        <div className="space-y-4">
+          <a
+            href="tel:+919502662924"
+            className="flex items-start gap-3 p-4 rounded-2xl bg-canvas border border-botanical-line hover:border-canopy transition-colors"
+          >
+            <div className="w-10 h-10 rounded-xl bg-meadow text-canopy-deep flex items-center justify-center shrink-0">
+              <PhoneCall className="w-5 h-5" />
+            </div>
+            <div className="flex-1">
+              <div className="text-sm font-bold text-forest">Call Sri Siva Sai Seeds</div>
+              <div className="font-mono text-sm font-bold text-canopy-deep mt-0.5">+91 9502662924</div>
+              <div className="text-xs text-botanical-muted mt-0.5">Toll-Free Kisan Support: 1800-425-7890</div>
+            </div>
+          </a>
+
+          <a
+            href="https://maps.google.com/?q=Sri+Siva+Sai+Seeds+Plot+23+Phase+2+IDA+Kurnool+Andhra+Pradesh+518004"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-start gap-3 p-4 rounded-2xl bg-canvas border border-botanical-line hover:border-canopy transition-colors"
+          >
+            <div className="w-10 h-10 rounded-xl bg-harvest-50 text-harvest-700 flex items-center justify-center shrink-0">
+              <MapPin className="w-5 h-5" />
+            </div>
+            <div className="flex-1">
+              <div className="text-sm font-bold text-forest flex items-center gap-1.5">
+                Visit Nearest Office
+                <ExternalLink className="w-3.5 h-3.5 text-botanical-muted" />
+              </div>
+              <div className="text-xs text-botanical-muted mt-0.5">
+                Plot No. 23, Phase-2, IDA, Kurnool, Andhra Pradesh 518004
+              </div>
+            </div>
+          </a>
+
+          <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
+            <Link href="/register" className="flex-1" onClick={() => setShowGetAccess(false)}>
+              <Button variant="primary" size="md" className="w-full" leftIcon={<UserPlus className="w-4 h-4" />}>
+                {t('registerFarm')}
+              </Button>
+            </Link>
+            <Button variant="outline" size="md" onClick={() => setShowGetAccess(false)}>
+              {t('close')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
       {/* Footer support snippet */}
       <div className="text-center text-xs text-meadow/70 relative z-10">
-        Sri Siva Sai Seeds, Kurnool, Andhra Pradesh • Toll-Free Helpline: <strong className="text-white">1800-425-7890</strong>
+        Sri Siva Sai Seeds, Kurnool, Andhra Pradesh • Support: <strong className="text-white">+91 9502662924</strong> • Toll-Free: <strong className="text-white">1800-425-7890</strong>
       </div>
     </div>
   );

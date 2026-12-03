@@ -4,8 +4,8 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth, useLocale } from '@/context';
 import { farmerService } from '@/services';
-import { DashboardOut } from '@/types';
-import { Card, Button, Badge, Skeleton, Alert, MarketRateTicker } from '@/components/ui';
+import { DashboardOrder, DashboardOut, WeatherOut } from '@/types';
+import { Card, Button, Badge, Skeleton, Alert, MarketRateTicker, Modal } from '@/components/ui';
 import { formatCurrency, formatDate, parseApiError } from '@/lib/utils';
 import { getCropAssetPath, formatQuintals } from '@/lib/cropAssets';
 import { useDelayedLoading } from '@/lib/useDelayedLoading';
@@ -23,7 +23,59 @@ import {
   Receipt,
   RefreshCw,
   ShieldAlert,
+  Calendar,
 } from 'lucide-react';
+
+const WEATHER_CACHE_KEY = 'agriflow_weather_cache_v1';
+
+interface CachedWeather {
+  weather: WeatherOut;
+  source: 'backend' | 'open-meteo';
+  updatedAt: string;
+}
+
+function mapWmoWeather(code: number, tempC: number, windKmh: number): { condition: string; advisory: string } {
+  if (code === 0) {
+    return {
+      condition: 'Clear Sky',
+      advisory:
+        tempC >= 37
+          ? 'High heat today — schedule irrigation early morning or late evening.'
+          : 'Clear weather — ideal for spraying, weeding, and grain drying.',
+    };
+  }
+  if (code <= 3) {
+    return {
+      condition: 'Partly Cloudy',
+      advisory: 'Favorable field conditions for sowing, top-dressing, and intercultural work.',
+    };
+  }
+  if (code >= 45 && code <= 48) {
+    return {
+      condition: 'Mist / Fog',
+      advisory: 'High morning humidity — monitor leaves for fungal leaf-spot symptoms.',
+    };
+  }
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+    return {
+      condition: 'Rain / Showers',
+      advisory: 'Pause pesticide spraying and ensure open field drainage and covered harvested grain.',
+    };
+  }
+  if (code >= 95) {
+    return {
+      condition: 'Thunderstorm',
+      advisory: 'Storm alert — suspend field work and secure harvested bags inside dry storage.',
+    };
+  }
+  return {
+    condition: 'Mild Weather',
+    advisory:
+      windKmh >= 25
+        ? 'Gusty winds — avoid foliar spraying to prevent drift.'
+        : 'Normal agricultural conditions — follow scheduled irrigation and nutrition plan.',
+  };
+}
 
 function CropProgressRing({ percent, stage }: { percent: number; stage: string }) {
   const clamped = Math.min(100, Math.max(0, percent || 0));
@@ -66,11 +118,59 @@ function CropProgressRing({ percent, stage }: { percent: number; stage: string }
 
 export default function FarmerDashboardPage() {
   const { user, profile } = useAuth();
-  const { t } = useLocale();
+  const { t, tCrop, tStatus, locale } = useLocale();
   const [data, setData] = useState<DashboardOut | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const showSkeleton = useDelayedLoading(loading && !data, 300);
   const [error, setError] = useState<string | null>(null);
+  const [fallbackWeather, setFallbackWeather] = useState<CachedWeather | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [lastUpdatedTime, setLastUpdatedTime] = useState<string>('');
+  const [selectedOrder, setSelectedOrder] = useState<DashboardOrder | null>(null);
+  const [showAllOrdersModal, setShowAllOrdersModal] = useState(false);
+
+  const loadFallbackWeather = async () => {
+    setWeatherLoading(true);
+    try {
+      const resp = await fetch(
+        'https://api.open-meteo.com/v1/forecast?latitude=15.8281&longitude=78.0373&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m'
+      );
+      if (resp.ok) {
+        const json = await resp.json();
+        const cur = json?.current;
+        if (cur) {
+          const tempC = Math.round(Number(cur.temperature_2m ?? 30));
+          const feelsC = Math.round(Number(cur.apparent_temperature ?? tempC));
+          const windKmh = Math.round(Number(cur.wind_speed_10m ?? 10));
+          const hum = Math.round(Number(cur.relative_humidity_2m ?? 55));
+          const mapped = mapWmoWeather(Number(cur.weather_code ?? 1), tempC, windKmh);
+          const next: CachedWeather = {
+            weather: {
+              temperature_c: tempC,
+              feels_like_c: feelsC,
+              condition: mapped.condition,
+              advisory: mapped.advisory,
+              humidity_percent: hum,
+              wind_kmh: windKmh,
+            },
+            source: 'open-meteo',
+            updatedAt: new Date().toISOString(),
+          };
+          setFallbackWeather(next);
+          try {
+            localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(next));
+          } catch {
+            // ignore storage quota error
+          }
+          return;
+        }
+      }
+    } catch {
+      // keep existing cache if network fails
+    } finally {
+      setWeatherLoading(false);
+    }
+  };
 
   const fetchDashboard = async () => {
     setLoading(true);
@@ -79,6 +179,24 @@ export default function FarmerDashboardPage() {
       const res = await farmerService.getDashboard();
       if (res.data) {
         setData(res.data);
+        setLastUpdatedTime(
+          new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        );
+        if (res.data.weather) {
+          const next: CachedWeather = {
+            weather: res.data.weather,
+            source: 'backend',
+            updatedAt: new Date().toISOString(),
+          };
+          setFallbackWeather(next);
+          try {
+            localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(next));
+          } catch {
+            // ignore storage error
+          }
+        } else {
+          await loadFallbackWeather();
+        }
       }
     } catch (err: unknown) {
       setError(parseApiError(err) || 'Unable to fetch live dashboard metrics. Please refresh.');
@@ -88,8 +206,23 @@ export default function FarmerDashboardPage() {
   };
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem(WEATHER_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as CachedWeather;
+        if (parsed?.weather) setFallbackWeather(parsed);
+      }
+    } catch {
+      // ignore corrupted cache
+    }
     fetchDashboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const hour = new Date().getHours();
+  const timeGreeting =
+    hour < 12 ? t('goodMorning') : hour < 17 ? t('goodAfternoon') : t('goodEvening');
+  const activeWeather = data?.weather || fallbackWeather?.weather || null;
 
   const quickActions = [
     {
@@ -150,7 +283,7 @@ export default function FarmerDashboardPage() {
               )}
             </div>
             <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              Namaste, {data?.farmer_name || profile?.name || user?.name || 'Farmer'}
+              {timeGreeting}, {data?.farmer_name || profile?.name || user?.name || 'Farmer'}
             </h2>
             <p className="text-xs sm:text-sm text-meadow/80">
               {profile?.village ? `${profile.village}, ` : ''}
@@ -182,6 +315,7 @@ export default function FarmerDashboardPage() {
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-canopy-light">
                 Field Weather Advisory
+                {!data?.weather && fallbackWeather?.source === 'open-meteo' && ' • Regional Live'}
               </span>
               <button
                 type="button"
@@ -189,37 +323,37 @@ export default function FarmerDashboardPage() {
                 className="p-1.5 rounded-lg hover:bg-white/10 text-meadow/80 transition-colors"
                 title="Refresh dashboard"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 ${(loading || weatherLoading) ? 'animate-spin' : ''}`} />
               </button>
             </div>
-            {loading && !data ? (
+            {(loading || weatherLoading) && !activeWeather ? (
               <div className="space-y-2">
                 <Skeleton className="h-8 w-24 bg-white/20" />
                 <Skeleton className="h-4 w-48 bg-white/15" />
               </div>
-            ) : data?.weather ? (
+            ) : activeWeather ? (
               <div className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <div>
                     <span className="font-display text-3xl font-bold text-white">
-                      {data.weather.temperature_c}°C
+                      {activeWeather.temperature_c}°C
                     </span>
                     <span className="ml-2 text-xs text-meadow/80 font-medium">
-                      {data.weather.condition} • Feels like {data.weather.feels_like_c}°C
+                      {activeWeather.condition} • Feels like {activeWeather.feels_like_c}°C
                     </span>
                   </div>
                 </div>
                 <p className="text-xs font-semibold text-emerald-200 leading-snug">
-                  {data.weather.advisory}
+                  {activeWeather.advisory}
                 </p>
                 <div className="flex items-center gap-4 pt-1 text-[11px] text-meadow/80 font-mono">
                   <span className="inline-flex items-center gap-1">
                     <Droplets className="w-3.5 h-3.5 text-canopy-light" />
-                    {data.weather.humidity_percent}%
+                    {activeWeather.humidity_percent}%
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <Wind className="w-3.5 h-3.5 text-canopy-light" />
-                    {data.weather.wind_kmh} km/h
+                    {activeWeather.wind_kmh} km/h
                   </span>
                 </div>
               </div>
@@ -371,18 +505,18 @@ export default function FarmerDashboardPage() {
                             className="w-6 h-6 rounded-md object-cover border border-botanical-line shrink-0"
                           />
                           <h4 className="font-bold text-forest text-base truncate">
-                            {crop.crop_name || crop.crop_type}
+                            {crop.crop_name || tCrop(crop.crop_type)}
                           </h4>
                         </div>
                         <p className="text-xs text-botanical-muted mt-1">
-                          {crop.crop_type} • <span className="font-mono font-semibold">{crop.acres}</span> Acres • {crop.health_status}
+                          {tCrop(crop.crop_type)} • <span className="font-mono font-semibold">{crop.acres}</span> Acres • {crop.health_status}
                         </p>
                         <div className="mt-2">
                           <Badge
                             variant={crop.stage === 'Harvest' ? 'harvest' : 'success'}
                             size="sm"
                           >
-                            {crop.stage}
+                            {tStatus(crop.stage)}
                           </Badge>
                         </div>
                       </div>
@@ -427,9 +561,17 @@ export default function FarmerDashboardPage() {
                 <h3 className="text-lg font-extrabold text-forest">{t('recentOrdersBookings')}</h3>
                 <p className="text-xs text-botanical-muted">Seed orders, storage reservations &amp; grain offers</p>
               </div>
-              <Link href="/transactions" className="text-xs font-bold text-canopy hover:text-forest flex items-center gap-1">
-                {t('viewAll')} <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
+              <div className="flex items-center gap-3">
+                {data?.recent_orders && data.recent_orders.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllOrdersModal(true)}
+                    className="text-xs font-bold text-canopy hover:text-forest flex items-center gap-1"
+                  >
+                    {t('viewAll')} <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
 
             {showSkeleton ? (
@@ -440,53 +582,46 @@ export default function FarmerDashboardPage() {
               </div>
             ) : data?.recent_orders && data.recent_orders.length > 0 ? (
               <Card className="p-0 overflow-hidden divide-y divide-botanical-line">
-                {data.recent_orders.map((ord) => {
-                  const destHref =
-                    ord.type === 'seed_purchase'
-                      ? '/seed-store?tab=purchases'
-                      : ord.type === 'grain_sale'
-                      ? '/grain-sales'
-                      : '/warehouses?tab=bookings';
-                  return (
-                    <Link
-                      key={ord.id}
-                      href={destHref}
-                      className="p-4 flex items-center justify-between gap-4 hover:bg-canvas/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-canopy"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-canvas border border-botanical-line flex items-center justify-center shrink-0">
-                          {ord.type === 'seed_purchase' ? (
-                            <ShoppingBag className="w-4 h-4 text-canopy" aria-hidden="true" />
-                          ) : ord.type === 'grain_sale' ? (
-                            <Coins className="w-4 h-4 text-amberwarm" aria-hidden="true" />
-                          ) : (
-                            <Warehouse className="w-4 h-4 text-forest" aria-hidden="true" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-sm font-bold text-forest truncate">{ord.title}</div>
-                          <div className="text-xs text-botanical-muted font-mono">
-                            {ord.reference} • {formatDate(ord.date)}
-                          </div>
+                {data.recent_orders.slice(0, 6).map((ord) => (
+                  <button
+                    key={ord.id}
+                    type="button"
+                    onClick={() => setSelectedOrder(ord)}
+                    className="w-full text-left p-4 flex items-center justify-between gap-4 hover:bg-canvas/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-canopy"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-canvas border border-botanical-line flex items-center justify-center shrink-0">
+                        {ord.type === 'seed_purchase' ? (
+                          <ShoppingBag className="w-4 h-4 text-canopy" aria-hidden="true" />
+                        ) : ord.type === 'grain_sale' ? (
+                          <Coins className="w-4 h-4 text-amberwarm" aria-hidden="true" />
+                        ) : (
+                          <Warehouse className="w-4 h-4 text-forest" aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-forest truncate">{ord.title}</div>
+                        <div className="text-xs text-botanical-muted font-mono">
+                          {ord.reference} • {formatDate(ord.date, locale)}
                         </div>
                       </div>
+                    </div>
 
-                      <div className="text-right shrink-0 flex items-center gap-2">
-                        <div>
-                          {ord.amount > 0 && (
-                            <div className="font-mono text-sm font-bold tabular-nums text-forest">
-                              {formatCurrency(ord.amount)}
-                            </div>
-                          )}
-                          <Badge variant="neutral" size="sm">
-                            {ord.status}
-                          </Badge>
-                        </div>
-                        <ArrowRight className="w-4 h-4 text-botanical-faint" aria-hidden="true" />
+                    <div className="text-right shrink-0 flex items-center gap-2">
+                      <div>
+                        {ord.amount > 0 && (
+                          <div className="font-mono text-sm font-bold tabular-nums text-forest">
+                            {formatCurrency(ord.amount, locale)}
+                          </div>
+                        )}
+                        <Badge variant="neutral" size="sm">
+                          {tStatus(ord.status)}
+                        </Badge>
                       </div>
-                    </Link>
-                  );
-                })}
+                      <ArrowRight className="w-4 h-4 text-botanical-faint" aria-hidden="true" />
+                    </div>
+                  </button>
+                ))}
               </Card>
             ) : (
               <Card className="p-6 text-center text-xs text-botanical-muted">
@@ -503,11 +638,24 @@ export default function FarmerDashboardPage() {
             <div className="flex items-center justify-between border-b border-botanical-line pb-3">
               <div>
                 <h3 className="font-extrabold text-forest text-sm">{t('todaysMandiPrices')}</h3>
-                <p className="text-[11px] text-botanical-muted">Per kg &amp; per Quintal benchmark</p>
+                <p className="text-[11px] text-botanical-muted">
+                  Per kg &amp; per Quintal{lastUpdatedTime ? ` • Updated ${lastUpdatedTime}` : ''}
+                </p>
               </div>
-              <Link href="/grain-sales" className="text-xs font-bold text-canopy hover:text-forest">
-                {t('seeAll')}
-              </Link>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={fetchDashboard}
+                  className="p-1.5 rounded-lg border border-botanical-line text-botanical-muted hover:text-forest hover:bg-canvas transition-colors"
+                  title="Refresh Mandi Prices"
+                  aria-label="Refresh Mandi Prices"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                </button>
+                <Link href="/grain-sales" className="text-xs font-bold text-canopy hover:text-forest">
+                  {t('seeAll')}
+                </Link>
+              </div>
             </div>
 
             {showSkeleton ? (
@@ -580,8 +728,8 @@ export default function FarmerDashboardPage() {
               />
               <div>
                 <div className="text-xs font-extrabold text-forest">Kisan Helpline</div>
-                <div className="font-mono text-sm font-bold text-canopy-deep">1800-425-7890</div>
-                <div className="text-[11px] text-botanical-muted">Mon–Sat • Telugu, Hindi, English</div>
+                <div className="font-mono text-sm font-bold text-canopy-deep">+91 9502662924</div>
+                <div className="text-[11px] text-botanical-muted">Toll-Free: 1800-425-7890 • Mon–Sat</div>
               </div>
             </div>
             <div className="text-[11px] text-botanical-muted pt-1">
@@ -590,6 +738,125 @@ export default function FarmerDashboardPage() {
           </Card>
         </div>
       </div>
+
+      {/* Order Detail Modal (matches home_screen.dart _showOrderDetailModal) */}
+      <Modal
+        isOpen={Boolean(selectedOrder)}
+        onClose={() => setSelectedOrder(null)}
+        title={selectedOrder?.title || 'Order Details'}
+        description={selectedOrder ? `Reference: ${selectedOrder.reference}` : undefined}
+        maxWidth="md"
+      >
+        {selectedOrder && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between p-4 rounded-2xl bg-canvas border border-botanical-line">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-white border border-botanical-line flex items-center justify-center">
+                  {selectedOrder.type === 'seed_purchase' ? (
+                    <ShoppingBag className="w-5 h-5 text-canopy" />
+                  ) : selectedOrder.type === 'grain_sale' ? (
+                    <Coins className="w-5 h-5 text-amberwarm" />
+                  ) : (
+                    <Warehouse className="w-5 h-5 text-forest" />
+                  )}
+                </div>
+                <div>
+                  <span className="text-xs font-bold uppercase text-botanical-muted">
+                    {selectedOrder.type.replace('_', ' ')}
+                  </span>
+                  <div className="font-mono text-xs text-forest font-bold">{selectedOrder.reference}</div>
+                </div>
+              </div>
+              <Badge variant={selectedOrder.status === 'paid' || selectedOrder.status === 'completed' || selectedOrder.status === 'confirmed' ? 'success' : 'warning'}>
+                {tStatus(selectedOrder.status)}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-canvas border border-botanical-line">
+                <span className="text-botanical-muted block">Date</span>
+                <span className="font-bold text-forest flex items-center gap-1 mt-0.5">
+                  <Calendar className="w-3.5 h-3.5 text-canopy" />
+                  {formatDate(selectedOrder.date, locale)}
+                </span>
+              </div>
+              <div className="p-3 rounded-xl bg-canvas border border-botanical-line">
+                <span className="text-botanical-muted block">Amount</span>
+                <span className="font-mono text-sm font-bold text-forest mt-0.5 block">
+                  {selectedOrder.amount > 0 ? formatCurrency(selectedOrder.amount, locale) : '—'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+              <Button variant="outline" size="sm" onClick={() => setSelectedOrder(null)}>
+                {t('close')}
+              </Button>
+              <Link
+                href={
+                  selectedOrder.type === 'seed_purchase'
+                    ? '/seed-store?tab=purchases'
+                    : selectedOrder.type === 'grain_sale'
+                    ? '/grain-sales'
+                    : '/warehouses?tab=bookings'
+                }
+              >
+                <Button variant="primary" size="sm" rightIcon={<ArrowRight className="w-4 h-4" />}>
+                  Open Module
+                </Button>
+              </Link>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* All Orders & Bookings Modal (matches home_screen.dart _showAllOrdersModal) */}
+      <Modal
+        isOpen={showAllOrdersModal}
+        onClose={() => setShowAllOrdersModal(false)}
+        title={t('recentOrdersBookings')}
+        description="Complete recent activity across seed orders, storage bookings, and grain offers"
+        maxWidth="xl"
+      >
+        <div className="space-y-3">
+          {data?.recent_orders?.map((ord) => (
+            <button
+              key={ord.id}
+              type="button"
+              onClick={() => {
+                setShowAllOrdersModal(false);
+                setSelectedOrder(ord);
+              }}
+              className="w-full text-left p-3.5 rounded-2xl border border-botanical-line hover:bg-canvas transition-colors flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-forest truncate">{ord.title}</div>
+                <div className="text-xs text-botanical-muted font-mono">
+                  {ord.reference} • {formatDate(ord.date, locale)}
+                </div>
+              </div>
+              <div className="text-right shrink-0 flex items-center gap-2">
+                {ord.amount > 0 && (
+                  <span className="font-mono text-sm font-bold text-forest">
+                    {formatCurrency(ord.amount, locale)}
+                  </span>
+                )}
+                <Badge variant="neutral" size="sm">
+                  {tStatus(ord.status)}
+                </Badge>
+              </div>
+            </button>
+          ))}
+          <div className="pt-2 flex justify-between items-center border-t border-botanical-line">
+            <Link href="/transactions" className="text-xs font-bold text-canopy hover:underline">
+              Open Full Financial Ledger →
+            </Link>
+            <Button variant="outline" size="sm" onClick={() => setShowAllOrdersModal(false)}>
+              {t('close')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

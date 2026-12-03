@@ -67,6 +67,8 @@
   "crop_Chili": "Chili",
   "crop_Pulses": "Pulses",
   "crop_Soybean": "Soybean",
+  "crop_Chilli": "Chilli",
+  "crop_Other": "Other",
   "validationRequired": "This field is required.",
   "validationInvalidPhone": "Please enter a valid 10-digit mobile number.",
   "validationInvalidEmail": "Please enter a valid email address.",

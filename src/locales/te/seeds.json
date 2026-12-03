@@ -52,5 +52,13 @@
   "germinationRate": "మొలకెత్తే శాతం: {{rate}}%",
   "varietyLabel": "రకం: {{variety}}",
   "perKg": "/కిలో",
-  "orderConfirmed": "ఆర్డర్ నిర్ధారణ"
+  "orderConfirmed": "ఆర్డర్ నిర్ధారణ",
+  "filtersLabel": "ఫిల్టర్లు",
+  "minPriceLabel": "కనీస ధర (₹)",
+  "maxPriceLabel": "గరిష్ట ధర (₹)",
+  "allCropsLabel": "అన్ని పంటలు",
+  "allWarehousesLabel": "అన్ని గిడ్డంగులు",
+  "refreshStatusBtn": "స్థితి రిఫ్రెష్",
+  "orderInvoiceTitle": "ఆర్డర్ ఇన్వాయిస్",
+  "maxFiftyKgNotice": "ప్రతి ఆర్డర్‌కు గరిష్టంగా 50 కిలోలు మాత్రమే అనుమతించబడుతుంది."
 }

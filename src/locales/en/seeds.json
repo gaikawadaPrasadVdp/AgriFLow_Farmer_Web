@@ -52,5 +52,13 @@
   "germinationRate": "Germination: {{rate}}%",
   "varietyLabel": "Variety: {{variety}}",
   "perKg": "/kg",
-  "orderConfirmed": "Order Confirmation"
+  "orderConfirmed": "Order Confirmation",
+  "filtersLabel": "Filters",
+  "minPriceLabel": "Min Price (₹)",
+  "maxPriceLabel": "Max Price (₹)",
+  "allCropsLabel": "All Crops",
+  "allWarehousesLabel": "All Warehouses",
+  "refreshStatusBtn": "Refresh Status",
+  "orderInvoiceTitle": "Order Invoice",
+  "maxFiftyKgNotice": "Maximum 50 kg allowed per order."
 }

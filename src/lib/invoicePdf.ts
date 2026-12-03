@@ -440,3 +440,142 @@ export function downloadGrainOfferReceiptPdf(offer: GrainOfferReceiptInput) {
 
   doc.save(`${refCode}-settlement.pdf`);
 }
+
+export interface TransactionStatementInput {
+  locale?: LocaleCode;
+  farmerName?: string;
+  farmerCode?: string | null;
+  farmerPhone?: string;
+  farmerVillage?: string | null;
+  farmerDistrict?: string | null;
+  totalEarned: number;
+  totalSpent: number;
+  transactions: Array<{
+    id: string;
+    reference_type: string;
+    amount: number;
+    direction: string;
+    status: string;
+    description?: string | null;
+    invoice_number?: string | null;
+    transaction_id?: string | null;
+    created_at: string;
+  }>;
+}
+
+/**
+ * Generates a full multi-page Financial Transaction Statement PDF
+ * matching SriSivaSaiSeeds-FarmerApp's NativePdfGenerator statement.
+ */
+export function downloadTransactionStatementPdf(input: TransactionStatementInput) {
+  const {
+    farmerName = 'Registered Farmer',
+    farmerCode,
+    farmerPhone,
+    farmerVillage,
+    farmerDistrict,
+    totalEarned,
+    totalSpent,
+    transactions,
+  } = input;
+
+  const doc = new jsPDF();
+  const timestamp = new Date().toLocaleString('en-IN');
+
+  const drawHeader = () => {
+    doc.setFillColor(21, 48, 42);
+    doc.rect(0, 0, 210, 32, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(18);
+    doc.text('Sri Siva Sai Seeds', 16, 15);
+    doc.setFontSize(10);
+    doc.text('AgriFlow Farmer Financial Statement', 16, 23);
+    doc.setFillColor(227, 154, 59);
+    doc.rect(0, 32, 210, 2, 'F');
+  };
+
+  drawHeader();
+
+  doc.setTextColor(28, 42, 33);
+  doc.setFontSize(10);
+  const farmerLine = [farmerName, farmerCode ? `[${farmerCode}]` : '', farmerPhone ? `(+91 ${farmerPhone})` : '']
+    .filter(Boolean)
+    .join(' ');
+  doc.text(`Farmer: ${farmerLine}`, 16, 44);
+  const loc = [farmerVillage, farmerDistrict].filter(Boolean).join(', ');
+  if (loc) {
+    doc.text(`Location: ${loc}`, 16, 51);
+  }
+  doc.text(`Generated: ${timestamp}`, 16, loc ? 58 : 51);
+
+  // Summary block
+  const summaryY = loc ? 65 : 58;
+  doc.setDrawColor(225, 232, 216);
+  doc.setFillColor(243, 246, 236);
+  doc.roundedRect(16, summaryY, 178, 22, 3, 3, 'FD');
+  doc.setFontSize(10);
+  doc.setTextColor(21, 48, 42);
+  doc.text(`Total Earned: Rs. ${totalEarned.toFixed(2)}`, 22, summaryY + 9);
+  doc.text(`Total Spent: Rs. ${totalSpent.toFixed(2)}`, 86, summaryY + 9);
+  doc.text(`Entries: ${transactions.length}`, 152, summaryY + 9);
+  doc.setFontSize(9);
+  doc.setTextColor(101, 114, 104);
+  doc.text(
+    `Net Position: Rs. ${(totalEarned - totalSpent).toFixed(2)}`,
+    22,
+    summaryY + 17
+  );
+
+  // Table header
+  let y = summaryY + 32;
+  const drawTableHead = (yPos: number) => {
+    doc.setFillColor(233, 240, 221);
+    doc.rect(16, yPos - 5, 178, 8, 'F');
+    doc.setFontSize(9);
+    doc.setTextColor(21, 48, 42);
+    doc.text('Date', 18, yPos);
+    doc.text('Type / Description', 48, yPos);
+    doc.text('Status', 130, yPos);
+    doc.text('Amount', 160, yPos);
+  };
+
+  drawTableHead(y);
+  y += 8;
+
+  transactions.forEach((txn) => {
+    if (y > 268) {
+      doc.addPage();
+      drawHeader();
+      y = 44;
+      drawTableHead(y);
+      y += 8;
+    }
+
+    const d = txn.created_at ? txn.created_at.slice(0, 10) : '—';
+    const typeText = (txn.description || txn.reference_type || 'entry').slice(0, 42);
+    const sign = txn.direction === 'credit' ? '+' : '-';
+    const amtText = `${sign}Rs. ${Number(txn.amount || 0).toFixed(2)}`;
+
+    doc.setFontSize(8.5);
+    doc.setTextColor(28, 42, 33);
+    doc.text(d, 18, y);
+    doc.text(typeText, 48, y);
+    doc.text((txn.status || 'completed').toUpperCase().slice(0, 12), 130, y);
+    doc.setTextColor(txn.direction === 'credit' ? 31 : 28, txn.direction === 'credit' ? 92 : 42, txn.direction === 'credit' ? 66 : 33);
+    doc.text(amtText, 160, y);
+
+    doc.setDrawColor(235, 240, 228);
+    doc.line(16, y + 2.5, 194, y + 2.5);
+    y += 7;
+  });
+
+  doc.setFontSize(8.5);
+  doc.setTextColor(101, 114, 104);
+  doc.text(
+    'This is an electronically generated farmer ledger statement from Sri Siva Sai Seeds (AgriFlow).',
+    16,
+    284
+  );
+
+  doc.save(`AgriFlow_Statement_${new Date().toISOString().slice(0, 10)}.pdf`);
+}

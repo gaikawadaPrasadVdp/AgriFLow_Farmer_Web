@@ -20,5 +20,13 @@
   "noBookingsYet": "No Storage Bookings Yet",
   "noBookingsDesc": "Book a warehouse slot to safely store your harvested produce.",
   "warehouseLocation": "Location",
-  "bookingReference": "Booking ID"
+  "bookingReference": "Booking ID",
+  "warehouseDetailsTitle": "Warehouse Details",
+  "upcomingSlotsLabel": "Upcoming Drop-Off Slots",
+  "selectSlotBtn": "Select Slot",
+  "availableCapOnly": "Available Capacity Only",
+  "filterActiveBookings": "Active",
+  "filterCompletedBookings": "Completed / Cancelled",
+  "bookingDetailsTitle": "Booking Details",
+  "duplicateBookingWarning": "You already have an active booking at this warehouse for this date."
 }

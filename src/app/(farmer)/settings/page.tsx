@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useAuth, useLocale, useTheme, useToast } from '@/context';
 import { authService, notificationService } from '@/services';
 import { Card, Button, Input, Alert, Badge, Select } from '@/components/ui';
 import { parseApiError } from '@/lib/utils';
 import { enableBrowserPushNotifications, getWebPushState } from '@/lib/fcm';
-import { Lock, ShieldCheck, KeyRound, CheckCircle2, Sun, Moon, BellRing, Globe } from 'lucide-react';
+import { Lock, ShieldCheck, KeyRound, CheckCircle2, Sun, Moon, BellRing, Globe, FileText, PhoneCall, ExternalLink } from 'lucide-react';
 
 export default function FarmerSettingsPage() {
   const { user, profile } = useAuth();
@@ -132,10 +133,10 @@ export default function FarmerSettingsPage() {
 
       {/* Account Info Card */}
       <Card className="p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex items-center justify-between border-b border-botanical-line pb-3">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-brand-600" />
-            <h3 className="font-bold text-slate-900 text-sm">Account Identification</h3>
+            <ShieldCheck className="w-5 h-5 text-canopy" />
+            <h3 className="font-display font-bold text-forest text-sm">Account Identification</h3>
           </div>
           <Badge variant="success" size="sm">
             Farmer Account
@@ -143,23 +144,23 @@ export default function FarmerSettingsPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-            <span className="text-slate-400 block font-medium">{t('farmerIdLabel')}:</span>
-            <span className="font-mono font-bold text-slate-900 mt-0.5 block truncate">
+          <div className="p-3.5 rounded-xl bg-canvas border border-botanical-line">
+            <span className="text-botanical-muted block font-medium">{t('farmerIdLabel')}:</span>
+            <span className="font-mono font-bold text-forest mt-0.5 block truncate">
               {profile?.farmer_code || profile?.farmer_id || user?.id || '—'}
             </span>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-            <span className="text-slate-400 block font-medium">Registered Mobile:</span>
-            <span className="font-bold text-slate-900 mt-0.5 block">
+          <div className="p-3.5 rounded-xl bg-canvas border border-botanical-line">
+            <span className="text-botanical-muted block font-medium">Registered Mobile:</span>
+            <span className="font-mono font-bold text-forest mt-0.5 block">
               +91 {profile?.phone || user?.phone || '—'}
             </span>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-            <span className="text-slate-400 block font-medium">Portal Access Role:</span>
-            <span className="font-bold text-emerald-700 mt-0.5 block">
+          <div className="p-3.5 rounded-xl bg-canvas border border-botanical-line">
+            <span className="text-botanical-muted block font-medium">Portal Access Role:</span>
+            <span className="font-bold text-canopy-deep mt-0.5 block">
               Farmer / Agricultural Producer
             </span>
           </div>
@@ -168,14 +169,14 @@ export default function FarmerSettingsPage() {
 
       {/* Appearance, Language & Push Notification Preferences */}
       <Card className="p-6 space-y-5">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex items-center justify-between border-b border-botanical-line pb-3">
           <div className="flex items-center gap-2">
             <BellRing className="w-5 h-5 text-canopy" aria-hidden="true" />
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">
+              <h3 className="font-display font-bold text-forest text-sm">
                 {t('darkModeLabel')} &amp; {t('pushAlertsLabel')}
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-botanical-muted">
                 Customize display theme, regional portal language, and real-time browser push alerts.
               </p>
             </div>
@@ -186,10 +187,10 @@ export default function FarmerSettingsPage() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+          <div className="p-4 rounded-xl bg-canvas border border-botanical-line flex items-center justify-between gap-3">
             <div>
-              <span className="text-xs font-bold text-slate-900 block">{t('darkModeLabel')}</span>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-xs font-bold text-forest block">{t('darkModeLabel')}</span>
+              <span className="text-[11px] text-botanical-muted">
                 Current: {theme === 'dark' ? 'Botanical Dark' : 'Botanical Light'}
               </span>
             </div>
@@ -204,10 +205,10 @@ export default function FarmerSettingsPage() {
             </Button>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+          <div className="p-4 rounded-xl bg-canvas border border-botanical-line flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Globe className="w-4 h-4 text-canopy shrink-0" aria-hidden="true" />
-              <span className="text-xs font-bold text-slate-900">Portal Language</span>
+              <span className="text-xs font-bold text-forest">{t('preferredLanguageTitle')}</span>
             </div>
             <div className="w-36">
               <Select
@@ -248,11 +249,11 @@ export default function FarmerSettingsPage() {
 
       {/* Change Password Card */}
       <Card className="p-6 space-y-6">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <KeyRound className="w-5 h-5 text-harvest-600" />
+        <div className="flex items-center gap-2 border-b border-botanical-line pb-3">
+          <KeyRound className="w-5 h-5 text-amberwarm" />
           <div>
-            <h3 className="font-bold text-slate-900 text-sm">Change Account Password</h3>
-            <p className="text-xs text-slate-500">Ensure your new password contains at least 8 characters.</p>
+            <h3 className="font-display font-bold text-forest text-sm">Change Account Password</h3>
+            <p className="text-xs text-botanical-muted">Ensure your new password contains at least 8 characters.</p>
           </div>
         </div>
 
@@ -320,6 +321,56 @@ export default function FarmerSettingsPage() {
             </Button>
           </div>
         </form>
+      </Card>
+
+      {/* Help, Support & Legal Links (matches account_screen.dart menu items) */}
+      <Card className="p-6 space-y-4">
+        <div className="flex items-center gap-2 border-b border-botanical-line pb-3">
+          <FileText className="w-5 h-5 text-canopy" />
+          <h3 className="font-display font-bold text-forest text-sm">{t('legalSupportTitle')}</h3>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <a
+            href="tel:+919502662924"
+            className="p-3.5 rounded-xl bg-canvas border border-botanical-line hover:border-canopy transition-colors flex items-center justify-between"
+          >
+            <div className="flex items-center gap-2.5">
+              <PhoneCall className="w-4 h-4 text-canopy" />
+              <div>
+                <div className="font-bold text-forest">Help &amp; Support Desk</div>
+                <div className="font-mono text-botanical-muted">+91 9502662924 • 1800-425-7890</div>
+              </div>
+            </div>
+            <ExternalLink className="w-3.5 h-3.5 text-botanical-muted" />
+          </a>
+
+          <Link
+            href="/help"
+            className="p-3.5 rounded-xl bg-canvas border border-botanical-line hover:border-canopy transition-colors flex items-center justify-between"
+          >
+            <div>
+              <div className="font-bold text-forest">Help Center &amp; FAQs</div>
+              <div className="text-botanical-muted">Seed ordering, storage &amp; payout guides</div>
+            </div>
+            <ExternalLink className="w-3.5 h-3.5 text-botanical-muted" />
+          </Link>
+
+          <Link
+            href="/terms"
+            className="p-3.5 rounded-xl bg-canvas border border-botanical-line hover:border-canopy transition-colors flex items-center justify-between"
+          >
+            <span className="font-bold text-forest">{t('termsOfService')}</span>
+            <ExternalLink className="w-3.5 h-3.5 text-botanical-muted" />
+          </Link>
+
+          <Link
+            href="/privacy"
+            className="p-3.5 rounded-xl bg-canvas border border-botanical-line hover:border-canopy transition-colors flex items-center justify-between"
+          >
+            <span className="font-bold text-forest">{t('privacyPolicy')}</span>
+            <ExternalLink className="w-3.5 h-3.5 text-botanical-muted" />
+          </Link>
+        </div>
       </Card>
     </div>
   );

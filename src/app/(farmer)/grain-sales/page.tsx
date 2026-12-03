@@ -39,6 +39,11 @@ import { useDelayedLoading } from '@/lib/useDelayedLoading';
 import { useMarketRateHistoryQuery } from '@/hooks/useFarmerQueries';
 import { downloadGrainOfferReceiptPdf } from '@/lib/invoicePdf';
 import {
+  validateCustomCropNameMessage,
+  validateDeliveryOriginMessage,
+  validateFutureOrTodayDateMessage,
+} from '@/lib/validations';
+import {
   Coins,
   TrendingUp,
   PlusCircle,
@@ -104,8 +109,12 @@ export default function FarmerGrainSalesPage() {
   const handleEstimateYield = async (e: React.FormEvent) => {
     e.preventDefault();
     const acresNum = Number(estAcres);
-    if (!Number.isFinite(acresNum) || acresNum <= 0) {
-      showToast({ title: 'Invalid Acres', message: 'Enter cultivated area greater than 0 acres.', variant: 'error' });
+    if (!Number.isFinite(acresNum) || acresNum <= 0 || acresNum > 10000) {
+      showToast({
+        title: 'Invalid Acres',
+        message: 'Enter cultivated area between 0.1 and 10,000 acres.',
+        variant: 'error',
+      });
       return;
     }
     setEstimatingYield(true);
@@ -182,7 +191,7 @@ export default function FarmerGrainSalesPage() {
     } finally {
       setOffersLoading(false);
     }
-  }, [page, pageSize, statusFilter, search, sortBy, sortOrder]);
+  }, [page, pageSize, statusFilter, search, sortBy, sortOrder, t]);
 
   const loadStaticData = useCallback(async () => {
     setLoading(true);
@@ -253,7 +262,7 @@ export default function FarmerGrainSalesPage() {
   }, [findBenchmarkRate]);
 
   const cropOptions = useMemo(() => {
-    const defaults = ['Cotton', 'Paddy', 'Maize', 'Groundnut', 'Wheat', 'Sugarcane', 'Pulses', 'Soybean'];
+    const defaults = ['Cotton', 'Paddy', 'Maize', 'Groundnut', 'Wheat', 'Sugarcane', 'Pulses', 'Soybean', 'Turmeric'];
     const set = new Set<string>(defaults);
     marketRates.forEach((r) => {
       if (r.crop_type?.trim()) set.add(r.crop_type.trim());
@@ -276,11 +285,20 @@ export default function FarmerGrainSalesPage() {
 
   const handleSubmitOffer = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingOffer) return;
     setFormError(null);
 
     const qty = Number(newOffer.quantity_kg);
     const price = newOffer.price_per_kg ? Number(newOffer.price_per_kg) : undefined;
-    const cropType = (newOffer.crop_type === '__other__' ? customCropType : newOffer.crop_type).trim();
+    let cropType = newOffer.crop_type.trim();
+    if (cropType === '__other__') {
+      const customErr = validateCustomCropNameMessage(customCropType);
+      if (customErr) {
+        setFormError(customErr);
+        return;
+      }
+      cropType = customCropType.trim();
+    }
 
     if (cropType.length < 2) {
       setFormError(t('enterValidOfferFields'));
@@ -470,7 +488,7 @@ export default function FarmerGrainSalesPage() {
 
   const handleConfirmHarvestSlot = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bookingCrop) return;
+    if (!bookingCrop || bookingSubmitting) return;
     setBookingModalError(null);
 
     if (!harvestWarehouseId) {
@@ -482,12 +500,14 @@ export default function FarmerGrainSalesPage() {
       setBookingModalError('Please enter a valid harvest quantity in kg.');
       return;
     }
-    if (!harvestBookingDate || harvestBookingDate < todayStr) {
-      setBookingModalError('Collection date cannot be in the past.');
+    const dateErr = validateFutureOrTodayDateMessage(harvestBookingDate, 'Collection date');
+    if (dateErr) {
+      setBookingModalError(dateErr);
       return;
     }
-    if (harvestAddress.trim().length < 4) {
-      setBookingModalError('Please enter a valid farm origin / dispatch address.');
+    const addrErr = validateDeliveryOriginMessage(harvestAddress);
+    if (addrErr) {
+      setBookingModalError(addrErr);
       return;
     }
 
@@ -568,7 +588,7 @@ export default function FarmerGrainSalesPage() {
               setIsOfferOpen(true);
             }}
             leftIcon={<PlusCircle className="w-4 h-4" />}
-            className="font-bold shadow-md shadow-brand-600/20"
+            className="font-bold shadow-md shadow-forest/15"
           >
             {t('submitSellingOffer')}
           </Button>
@@ -799,9 +819,9 @@ export default function FarmerGrainSalesPage() {
             <TableSkeleton rows={5} />
           ) : offers.length === 0 ? (
             <Card className="p-12 text-center space-y-3">
-              <Coins className="w-12 h-12 text-slate-300 mx-auto" />
-              <h3 className="font-bold text-slate-800">{t('noGrainOffersTitle')}</h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              <Coins className="w-12 h-12 text-botanical-faint mx-auto" />
+              <h3 className="font-bold text-forest">{t('noGrainOffersTitle')}</h3>
+              <p className="text-xs text-botanical-muted max-w-sm mx-auto">
                 {t('noGrainOffersHeading')} {t('noGrainOffersDesc')}
               </p>
               <Button
@@ -855,16 +875,16 @@ export default function FarmerGrainSalesPage() {
                       <th className="px-6 py-4 text-right">{t('viewDetails')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-botanical-line">
                     {offers.map((off) => {
                       const canWithdraw = off.status === 'pending';
                       return (
-                        <tr key={off.id} className="hover:bg-slate-50/80 transition-colors">
+                        <tr key={off.id} className="hover:bg-canvas/70 transition-colors">
                           <td className="px-6 py-4">
-                            <span className="font-bold text-xs text-slate-900 block">
+                            <span className="font-mono font-bold text-xs text-forest block">
                               #{off.id.slice(0, 8)}
                             </span>
-                            <span className="text-xs text-slate-400">{formatDate(off.created_at, locale)}</span>
+                            <span className="text-xs text-botanical-faint">{formatDate(off.created_at, locale)}</span>
                           </td>
                           <td className="px-6 py-4 font-bold text-forest">
                             <div className="flex items-center gap-2.5">
@@ -882,16 +902,16 @@ export default function FarmerGrainSalesPage() {
                               </div>
                             </div>
                           </td>
-                          <td className="px-6 py-4 font-semibold text-slate-800">
+                          <td className="px-6 py-4 font-mono font-semibold text-forest">
                             {formatNumber(off.quantity_kg, locale)} {t('kg')}
                             {off.good_material_kg > 0 && (
-                              <span className="block text-[11px] text-emerald-700 font-normal">
+                              <span className="block text-[11px] text-canopy-deep font-normal">
                                 {formatNumber(off.good_material_kg, locale)} {t('kg')}
                               </span>
                             )}
                           </td>
                           <td className="px-6 py-4 text-xs">
-                            <span className="font-bold text-emerald-700 block">
+                            <span className="font-mono font-bold text-canopy-deep block">
                               {off.price_per_kg
                                 ? `${formatCurrency(off.price_per_kg, locale)}${t('perKg')}`
                                 : off.offered_price_per_kg
@@ -899,12 +919,12 @@ export default function FarmerGrainSalesPage() {
                                 : '—'}
                             </span>
                             {off.price_per_kg && off.offered_price_per_kg && (
-                              <span className="text-slate-400">
+                              <span className="font-mono text-botanical-faint">
                                 {formatCurrency(off.offered_price_per_kg, locale)}{t('perKg')}
                               </span>
                             )}
                           </td>
-                          <td className="px-6 py-4 font-bold text-slate-900">
+                          <td className="px-6 py-4 font-mono font-bold text-forest">
                             {off.total_amount > 0 ? formatCurrency(off.total_amount, locale) : '—'}
                           </td>
                           <td className="px-6 py-4">
@@ -1276,7 +1296,7 @@ export default function FarmerGrainSalesPage() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+          <div className="flex justify-end gap-3 pt-4 border-t border-botanical-line">
             <Button type="button" variant="outline" size="md" onClick={() => setIsOfferOpen(false)}>
               {t('cancel')}
             </Button>
@@ -1302,44 +1322,44 @@ export default function FarmerGrainSalesPage() {
           description={`${tCrop(inspectOffer.crop_type)} • ${tGrade(inspectOffer.grade)} • ${formatDate(inspectOffer.created_at, locale)}`}
         >
           <div className="space-y-4 text-xs">
-            {inspectLoading && <p className="text-slate-400">{t('loading')}</p>}
+            {inspectLoading && <p className="text-botanical-faint">{t('loading')}</p>}
             <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-slate-400 block">{t('quantityCol')}</span>
-                <span className="text-sm font-bold text-slate-900">{formatNumber(inspectOffer.quantity_kg, locale)} {t('kg')}</span>
+              <div className="p-3 rounded-xl bg-canvas border border-botanical-line">
+                <span className="text-botanical-muted block">{t('quantityCol')}</span>
+                <span className="font-mono text-sm font-bold text-forest">{formatNumber(inspectOffer.quantity_kg, locale)} {t('kg')}</span>
               </div>
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-slate-400 block">{t('statusCol')}</span>
-                <span className="text-sm font-bold text-slate-900">{tStatus(inspectOffer.status)}</span>
+              <div className="p-3 rounded-xl bg-canvas border border-botanical-line">
+                <span className="text-botanical-muted block">{t('statusCol')}</span>
+                <span className="text-sm font-bold text-forest">{tStatus(inspectOffer.status)}</span>
               </div>
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-                <span className="text-emerald-700 block">{t('quantityKgLabel')}</span>
-                <span className="text-sm font-bold text-emerald-900">
+              <div className="p-3 rounded-xl bg-meadow border border-canopy/30">
+                <span className="text-canopy-deep block">{t('quantityKgLabel')}</span>
+                <span className="font-mono text-sm font-bold text-forest">
                   {formatNumber(inspectOffer.good_material_kg, locale)} {t('kg')}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
-                <span className="text-amber-700 block">-</span>
-                <span className="text-sm font-bold text-amber-900">
+              <div className="p-3 rounded-xl bg-amber-50 border border-amberwarm/40">
+                <span className="text-amber-800 block">Wastage Deducted</span>
+                <span className="font-mono text-sm font-bold text-amber-900">
                   {formatNumber(inspectOffer.wastage_kg, locale)} {t('kg')}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-slate-400 block">{t('askingPriceCol')}</span>
-                <span className="text-sm font-bold text-slate-900">
+              <div className="p-3 rounded-xl bg-canvas border border-botanical-line">
+                <span className="text-botanical-muted block">{t('askingPriceCol')}</span>
+                <span className="font-mono text-sm font-bold text-forest">
                   {inspectOffer.offered_price_per_kg ? formatCurrency(inspectOffer.offered_price_per_kg, locale) : '—'}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-brand-50 border border-brand-200">
-                <span className="text-brand-700 block">{t('offeredTotalCol')}</span>
-                <span className="text-base font-black text-brand-950">
+              <div className="p-3 rounded-xl bg-meadow border border-canopy/30">
+                <span className="text-canopy-deep block">{t('offeredTotalCol')}</span>
+                <span className="font-mono text-base font-bold text-forest">
                   {formatCurrency(inspectOffer.total_amount, locale)}
                 </span>
               </div>
             </div>
 
             {inspectOffer.notes && (
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700">
+              <div className="p-3 rounded-xl bg-canvas border border-botanical-line text-botanical-ink">
                 <strong className="block mb-1">{t('notesLabel')}:</strong>
                 {inspectOffer.notes}
               </div>

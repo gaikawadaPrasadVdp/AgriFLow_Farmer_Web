@@ -31,5 +31,7 @@
   "forgotPasswordDesc": "Enter your registered mobile number to receive a password reset OTP.",
   "sendOtpBtn": "Send OTP",
   "verifyResetBtn": "Verify & Reset Password",
-  "backToSignIn": "Back to Sign In"
+  "backToSignIn": "Back to Sign In",
+  "getAccessTitle": "Need credentials? Get Farmer Access",
+  "getAccessDesc": "Register online or contact Sri Siva Sai Seeds office directly to activate your farmer account."
 }

@@ -7,11 +7,12 @@ import { authService } from '@/services';
 import { Card, Input, Button, Alert } from '@/components/ui';
 import { Sprout, Phone, Lock, KeyRound, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { normalizeIndianPhone, parseApiError } from '@/lib/utils';
-import { useLocale } from '@/context/LocaleContext';
+import { validateIndianMobileMessage, isValidIndianMobile } from '@/lib/validations';
+import { useLocale, type LocaleCode } from '@/context/LocaleContext';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
-  const { t } = useLocale();
+  const { t, locale, setLocale } = useLocale();
 
   const [step, setStep] = useState<1 | 2>(1);
   const [phone, setPhone] = useState('');
@@ -34,11 +35,12 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setError(null);
 
-    const cleanPhone = normalizeIndianPhone(phone);
-    if (!/^\d{10}$/.test(cleanPhone)) {
-      setPhoneError('Please enter a valid 10-digit registered mobile number.');
+    const mobileErr = validateIndianMobileMessage(phone);
+    if (mobileErr) {
+      setPhoneError(mobileErr);
       return;
     }
+    const cleanPhone = normalizeIndianPhone(phone);
 
     setLoading(true);
     try {
@@ -109,11 +111,28 @@ export default function ForgotPasswordPage() {
           </div>
         </Link>
 
-        <Link href="/login">
-          <Button variant="ghost" size="sm" className="text-meadow hover:text-white hover:bg-forest-soft">
-            Back to Sign In
-          </Button>
-        </Link>
+        <div className="flex items-center gap-3">
+          <div className="inline-flex rounded-xl bg-forest-soft border border-canopy/30 p-0.5">
+            {(['en', 'te', 'hi'] as LocaleCode[]).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLocale(code)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+                  locale === code ? 'bg-amberwarm text-forest' : 'text-meadow/75 hover:text-white'
+                }`}
+              >
+                {code === 'en' ? 'EN' : code === 'te' ? 'తెలుగు' : 'हिन्दी'}
+              </button>
+            ))}
+          </div>
+
+          <Link href="/login">
+            <Button variant="ghost" size="sm" className="text-meadow hover:text-white hover:bg-forest-soft">
+              {t('backToSignIn')}
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {/* Main Card */}
@@ -172,13 +191,13 @@ export default function ForgotPasswordPage() {
                 error={phoneError}
                 onChange={(e) => {
                   setPhone(e.target.value);
-                  if (phoneError && /^\d{10}$/.test(normalizeIndianPhone(e.target.value))) {
+                  if (phoneError && isValidIndianMobile(e.target.value)) {
                     setPhoneError(undefined);
                   }
                 }}
                 onBlur={() => {
-                  if (phone && !/^\d{10}$/.test(normalizeIndianPhone(phone))) {
-                    setPhoneError('Please enter a valid 10-digit registered mobile number.');
+                  if (phone) {
+                    setPhoneError(validateIndianMobileMessage(phone) ?? undefined);
                   }
                 }}
                 leftIcon={<Phone className="w-4 h-4" />}

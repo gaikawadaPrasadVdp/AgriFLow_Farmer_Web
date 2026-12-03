@@ -31,5 +31,16 @@
   "pushAlertsDesc": "ఆర్డర్ ఆమోదాలు మరియు ధాన్యం చెల్లింపుల కోసం తక్షణ బ్రౌజర్ అలర్ట్‌లను పొందండి.",
   "enablePushBtn": "పుష్ అలర్ట్‌లను ఆన్ చేయండి",
   "preferredLanguageTitle": "పోర్టల్ భాష",
-  "preferredLanguageDesc": "మొత్తం AgriFlow పోర్టల్ కోసం మీకు ఇష్టమైన భాషను ఎంచుకోండి."
+  "preferredLanguageDesc": "మొత్తం AgriFlow పోర్టల్ కోసం మీకు ఇష్టమైన భాషను ఎంచుకోండి.",
+  "personalInfoTab": "వ్యక్తిగత వివరాలు",
+  "agriDetailsTab": "వ్యవసాయ వివరాలు",
+  "documentsTab": "అవసరమైన పత్రాలు",
+  "noBankLinkedTitle": "బ్యాంక్ ఖాతా లింక్ కాలేదు",
+  "noBankLinkedDesc": "ధాన్యం అమ్మకపు చెల్లింపులను నేరుగా పొందడానికి మీ బ్యాంక్ ఖాతాను జోడించండి.",
+  "soilTypeLabel": "నేల రకం",
+  "irrigationTypeLabel": "నీటిపారుదల రకం",
+  "primaryCropLabel": "ప్రధాన పంట",
+  "secondaryCropLabel": "రెండవ పంట",
+  "confirmAccountNumberLabel": "ఖాతా సంఖ్యను నిర్ధారించండి",
+  "legalSupportTitle": "సహాయం, మద్దతు & చట్టపరమైన విధానాలు"
 }

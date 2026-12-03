@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth, useLocale, useToast } from '@/context';
-import { seedService, warehouseService } from '@/services';
+import { grainSaleService, seedService, warehouseService } from '@/services';
 import {
   SeedPublic,
   SeedPurchaseOut,
@@ -10,6 +10,7 @@ import {
   SeedPurchaseReceipt,
   WarehousePublic,
   GrainGrade,
+  MarketRateOut,
 } from '@/types';
 import {
   Card,
@@ -29,6 +30,7 @@ import { formatCurrency, formatDate, parseApiError, safeArray } from '@/lib/util
 import { getCropAssetPath } from '@/lib/cropAssets';
 import { downloadSeedInvoicePdf } from '@/lib/invoicePdf';
 import { useDelayedLoading } from '@/lib/useDelayedLoading';
+import { validateFutureOrTodayDateMessage } from '@/lib/validations';
 import {
   ShoppingBag,
   Package,
@@ -40,13 +42,55 @@ import {
   Download,
   Minus,
   Plus,
+  SlidersHorizontal,
+  MapPin,
+  Calendar,
 } from 'lucide-react';
 
-function resolveGradePrice(seed: SeedPublic, grade: GrainGrade): number {
+const MAX_SEED_ORDER_KG = 50;
+
+function resolveGradePrice(
+  seed: SeedPublic,
+  grade: GrainGrade,
+  marketRates: MarketRateOut[] = []
+): number {
   if (grade === 'A' && seed.price_grade_a != null) return Number(seed.price_grade_a);
   if (grade === 'B' && seed.price_grade_b != null) return Number(seed.price_grade_b);
   if (grade === 'C' && seed.price_grade_c != null) return Number(seed.price_grade_c);
-  return Number(seed.price_per_kg) || 0;
+
+  const base = Number(seed.price_per_kg) || 0;
+  if (grade === 'A' || base <= 0) return base;
+
+  // Compute dynamic ratio from market rates if matching crop grades exist (matches seed_catalog_screen.dart)
+  const cropKey = (seed.crop_type || seed.name || '').trim().toLowerCase();
+  if (cropKey && marketRates.length > 0) {
+    const rateA = marketRates.find(
+      (r) => r.crop_type.trim().toLowerCase() === cropKey && String(r.grade).toUpperCase() === 'A'
+    );
+    const rateTarget = marketRates.find(
+      (r) =>
+        r.crop_type.trim().toLowerCase() === cropKey &&
+        String(r.grade).toUpperCase() === grade
+    );
+    if (rateA && rateTarget && Number(rateA.price_per_kg) > 0 && Number(rateTarget.price_per_kg) > 0) {
+      return Number(
+        (base * (Number(rateTarget.price_per_kg) / Number(rateA.price_per_kg))).toFixed(2)
+      );
+    }
+  }
+
+  // Fallback standard App multipliers: Grade B = 0.90x, Grade C = 0.80x
+  if (grade === 'B') return Number((base * 0.9).toFixed(2));
+  if (grade === 'C') return Number((base * 0.8).toFixed(2));
+  return base;
+}
+
+function getEffectiveMaxKg(seed: SeedPublic): number {
+  const stock = Math.floor(Number(seed.stock_kg) || 0);
+  const backendMax = seed.max_order_quantity_kg
+    ? Math.floor(Number(seed.max_order_quantity_kg))
+    : MAX_SEED_ORDER_KG;
+  return Math.max(0, Math.min(stock, backendMax, MAX_SEED_ORDER_KG));
 }
 
 export default function FarmerSeedsPage() {
@@ -57,16 +101,25 @@ export default function FarmerSeedsPage() {
   const [seeds, setSeeds] = useState<SeedPublic[]>([]);
   const [purchases, setPurchases] = useState<SeedPurchaseOut[]>([]);
   const [warehouses, setWarehouses] = useState<WarehousePublic[]>([]);
+  const [marketRates, setMarketRates] = useState<MarketRateOut[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const showCatalogSkeleton = useDelayedLoading(loading && seeds.length === 0, 300);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<SeedPurchaseReceipt | null>(null);
+  const [invoiceOrder, setInvoiceOrder] = useState<SeedPurchaseOut | null>(null);
 
-  // Filters
+  // Filters (matches seed_catalog_screen.dart Filter Sheet)
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [inStockOnly, setInStockOnly] = useState(false);
+  const [showFiltersPanel, setShowFiltersPanel] = useState(false);
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [filterWarehouseId, setFilterWarehouseId] = useState('');
+
+  // Quick quantity per seed card (1..50, matching seed_catalog_screen.dart)
+  const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
 
   // Purchases Pagination & Sorting
   const [page, setPage] = useState(1);
@@ -80,7 +133,7 @@ export default function FarmerSeedsPage() {
   // Purchase Modal State
   const todayStr = new Date().toISOString().split('T')[0];
   const [selectedSeed, setSelectedSeed] = useState<SeedPublic | null>(null);
-  const [purchaseQty, setPurchaseQty] = useState<number>(50);
+  const [purchaseQty, setPurchaseQty] = useState<number>(1);
   const [selectedGrade, setSelectedGrade] = useState<GrainGrade>('A');
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('');
   const [pickupDate, setPickupDate] = useState<string>(
@@ -94,9 +147,10 @@ export default function FarmerSeedsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [seedsRes, warehousesRes] = await Promise.allSettled([
+      const [seedsRes, warehousesRes, ratesRes] = await Promise.allSettled([
         seedService.getSeeds(),
         warehouseService.getWarehouses(),
+        grainSaleService.getMarketRates(),
       ]);
 
       if (seedsRes.status === 'fulfilled' && seedsRes.value.data) {
@@ -109,8 +163,11 @@ export default function FarmerSeedsPage() {
           setSelectedWarehouseId(wList[0].id);
         }
       }
+      if (ratesRes.status === 'fulfilled' && ratesRes.value.data) {
+        setMarketRates(safeArray(ratesRes.value.data));
+      }
     } catch (err: unknown) {
-      setError(parseApiError(err) || t('unexpectedError'));
+      setError(parseApiError(err) || 'Failed to load seed catalog. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -120,11 +177,13 @@ export default function FarmerSeedsPage() {
     setPurchasesLoading(true);
     try {
       const res = await seedService.getPurchases(page, pageSize, sortBy, sortOrder);
-      setPurchases(safeArray(res.data));
+      const list = safeArray<SeedPurchaseOut>(res.data);
+      setPurchases(list);
       setTotalPurchases(res.pagination?.total || 0);
       setTotalPages(res.pagination?.total_pages || 1);
+      setInvoiceOrder((curr) => (curr ? list.find((item) => item.id === curr.id) || curr : null));
     } catch (err: unknown) {
-      setError(parseApiError(err) || t('unexpectedError'));
+      setError(parseApiError(err) || 'Failed to load seed orders.');
     } finally {
       setPurchasesLoading(false);
     }
@@ -171,25 +230,43 @@ export default function FarmerSeedsPage() {
 
   const handlePurchaseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSeed) return;
+    if (!selectedSeed || purchasing) return;
     setModalError(null);
 
     const stock = Number(selectedSeed.stock_kg) || 0;
-    const maxCap = selectedSeed.max_order_quantity_kg
-      ? Math.min(stock, Number(selectedSeed.max_order_quantity_kg))
-      : stock;
+    if (stock <= 0) {
+      setModalError('This seed variety is currently out of stock.');
+      return;
+    }
+
+    const maxCap = getEffectiveMaxKg(selectedSeed);
     const qty = Number(purchaseQty);
 
     if (!Number.isFinite(qty) || qty <= 0) {
       setModalError(t('invalidQuantity'));
       return;
     }
+    if (qty > MAX_SEED_ORDER_KG) {
+      setModalError(t('maxFiftyKgNotice'));
+      return;
+    }
     if (qty > maxCap) {
       setModalError(`${t('invalidQuantity')} (${t('maxOrderLimit', { qty: maxCap })})`);
       return;
     }
-    if (pickupDate && pickupDate < todayStr) {
-      setModalError(t('selectValidDate'));
+
+    const availableHubs =
+      selectedSeed.warehouses && selectedSeed.warehouses.length > 0
+        ? selectedSeed.warehouses
+        : warehouses;
+    if (availableHubs.length > 0 && !selectedWarehouseId) {
+      setModalError(t('selectValidWarehouse'));
+      return;
+    }
+
+    const dateErr = validateFutureOrTodayDateMessage(pickupDate, 'Pickup date');
+    if (dateErr) {
+      setModalError(dateErr);
       return;
     }
 
@@ -223,26 +300,40 @@ export default function FarmerSeedsPage() {
 
   const filteredSeeds = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const minP = minPrice ? Number(minPrice) : null;
+    const maxP = maxPrice ? Number(maxPrice) : null;
+
     return seeds.filter((s) => {
+      const price = Number(s.price_per_kg) || 0;
       const matchesCat =
         selectedCategory === 'All' ||
         (s.crop_type || '').toLowerCase() === selectedCategory.toLowerCase();
       const matchesStock = !inStockOnly || Number(s.stock_kg) > 0;
+      const matchesMin = minP === null || !Number.isFinite(minP) || price >= minP;
+      const matchesMax = maxP === null || !Number.isFinite(maxP) || price <= maxP;
+      const matchesWh =
+        !filterWarehouseId ||
+        s.warehouse_id === filterWarehouseId ||
+        (s.warehouse_ids && s.warehouse_ids.includes(filterWarehouseId)) ||
+        (s.warehouses && s.warehouses.some((w) => w.id === filterWarehouseId));
       const matchesQ =
         !q ||
         s.name.toLowerCase().includes(q) ||
         (s.variety || '').toLowerCase().includes(q) ||
         (s.crop_type || '').toLowerCase().includes(q);
-      return matchesCat && matchesStock && matchesQ;
+      return matchesCat && matchesStock && matchesMin && matchesMax && matchesWh && matchesQ;
     });
-  }, [seeds, search, selectedCategory, inStockOnly]);
+  }, [seeds, search, selectedCategory, inStockOnly, minPrice, maxPrice, filterWarehouseId]);
 
-  const activePrice = selectedSeed ? resolveGradePrice(selectedSeed, selectedGrade) : 0;
-  const maxOrderKg = selectedSeed
-    ? selectedSeed.max_order_quantity_kg
-      ? Math.min(Number(selectedSeed.stock_kg) || 0, Number(selectedSeed.max_order_quantity_kg))
-      : Number(selectedSeed.stock_kg) || 10000
-    : 10000;
+  const activeFilterCount =
+    (minPrice ? 1 : 0) +
+    (maxPrice ? 1 : 0) +
+    (filterWarehouseId ? 1 : 0) +
+    (inStockOnly ? 1 : 0) +
+    (selectedCategory !== 'All' ? 1 : 0);
+
+  const activePrice = selectedSeed ? resolveGradePrice(selectedSeed, selectedGrade, marketRates) : 0;
+  const maxOrderKg = selectedSeed ? Math.max(1, getEffectiveMaxKg(selectedSeed)) : MAX_SEED_ORDER_KG;
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -346,16 +437,74 @@ export default function FarmerSeedsPage() {
                   leftIcon={<Search className="w-4 h-4" />}
                 />
               </div>
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-botanical-muted cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={inStockOnly}
-                  onChange={(e) => setInStockOnly(e.target.checked)}
-                  className="rounded border-botanical-line text-canopy focus:ring-canopy"
-                />
-                {t('inStockOnly')}
-              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-botanical-muted cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={inStockOnly}
+                    onChange={(e) => setInStockOnly(e.target.checked)}
+                    className="rounded border-botanical-line text-canopy focus:ring-canopy"
+                  />
+                  {t('inStockOnly')}
+                </label>
+
+                <Button
+                  variant={showFiltersPanel || activeFilterCount > 0 ? 'secondary' : 'outline'}
+                  size="sm"
+                  onClick={() => setShowFiltersPanel((prev) => !prev)}
+                  leftIcon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+                >
+                  {t('filtersLabel')}{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+                </Button>
+              </div>
             </div>
+
+            {showFiltersPanel && (
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-3 border-t border-botanical-line animate-fadeIn items-end">
+                <Input
+                  label={t('minPriceLabel')}
+                  type="number"
+                  min="0"
+                  placeholder="0"
+                  value={minPrice}
+                  onChange={(e) => setMinPrice(e.target.value)}
+                />
+                <Input
+                  label={t('maxPriceLabel')}
+                  type="number"
+                  min="0"
+                  placeholder="5000"
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(e.target.value)}
+                />
+                <Select
+                  label={t('pickupWarehouse')}
+                  value={filterWarehouseId}
+                  onChange={(e) => setFilterWarehouseId(e.target.value)}
+                >
+                  <option value="">{t('allWarehousesLabel')}</option>
+                  {warehouses.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </Select>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSearch('');
+                    setSelectedCategory('All');
+                    setInStockOnly(false);
+                    setMinPrice('');
+                    setMaxPrice('');
+                    setFilterWarehouseId('');
+                  }}
+                >
+                  {t('clearFilters')}
+                </Button>
+              </div>
+            )}
 
             {categories.length > 1 && (
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory pt-1">
@@ -370,7 +519,7 @@ export default function FarmerSeedsPage() {
                         : 'bg-canvas text-botanical-muted border border-botanical-line hover:bg-meadow'
                     }`}
                   >
-                    {cat === 'All' ? t('all') : tCrop(cat)}
+                    {cat === 'All' ? t('allCropsLabel') : tCrop(cat)}
                   </button>
                 ))}
               </div>
@@ -397,6 +546,9 @@ export default function FarmerSeedsPage() {
               {filteredSeeds.map((seed) => {
                 const stock = Number(seed.stock_kg) || 0;
                 const price = Number(seed.price_per_kg) || 0;
+                const oldPrice = seed.old_price ? Number(seed.old_price) : 0;
+                const effectiveMax = getEffectiveMaxKg(seed);
+                const cardQty = Math.min(Math.max(1, cardQuantities[seed.id] ?? 1), Math.max(1, effectiveMax));
                 const pickupHubs = seed.warehouses && seed.warehouses.length > 0 ? seed.warehouses : warehouses;
                 const thumb = seed.image_url || getCropAssetPath(seed.crop_type || seed.name, true);
                 return (
@@ -426,31 +578,72 @@ export default function FarmerSeedsPage() {
                         {seed.description || ''}
                       </p>
 
-                      {seed.max_order_quantity_kg && (
-                        <p className="text-[11px] text-botanical-faint">
-                          {t('maxOrderLimit', { qty: seed.max_order_quantity_kg })}
-                        </p>
-                      )}
+                      <p className="text-[11px] text-botanical-faint">
+                        {t('maxOrderLimit', { qty: Math.min(seed.max_order_quantity_kg ? Number(seed.max_order_quantity_kg) : MAX_SEED_ORDER_KG, MAX_SEED_ORDER_KG) })}
+                      </p>
                     </div>
 
-                    <div className="pt-5 mt-5 border-t border-botanical-line flex items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[11px] text-botanical-faint block font-semibold">{t('unitPrice')}</span>
-                        <span className="font-mono text-xl font-bold text-forest">{formatCurrency(price, locale)}{t('perKg')}</span>
+                    <div className="pt-5 mt-5 border-t border-botanical-line space-y-3">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div>
+                          <span className="text-[11px] text-botanical-faint block font-semibold">{t('unitPrice')}</span>
+                          <div className="flex items-baseline gap-2">
+                            <span className="font-mono text-xl font-bold text-forest">{formatCurrency(price, locale)}{t('perKg')}</span>
+                            {oldPrice > price && (
+                              <span className="font-mono text-xs line-through text-botanical-faint">
+                                {formatCurrency(oldPrice, locale)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {stock > 0 && (
+                          <div className="inline-flex items-center rounded-xl border border-botanical-line bg-canvas p-0.5">
+                            <button
+                              type="button"
+                              aria-label={`Decrease quantity for ${seed.name}`}
+                              onClick={() =>
+                                setCardQuantities((prev) => ({
+                                  ...prev,
+                                  [seed.id]: Math.max(1, cardQty - 1),
+                                }))
+                              }
+                              className="p-1.5 rounded-lg text-forest hover:bg-meadow disabled:opacity-40"
+                              disabled={cardQty <= 1}
+                            >
+                              <Minus className="w-3.5 h-3.5" />
+                            </button>
+                            <span className="px-2.5 font-mono text-xs font-bold text-forest">
+                              {cardQty} {t('kg')}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Increase quantity for ${seed.name}`}
+                              onClick={() =>
+                                setCardQuantities((prev) => ({
+                                  ...prev,
+                                  [seed.id]: Math.min(Math.max(1, effectiveMax), cardQty + 1),
+                                }))
+                              }
+                              className="p-1.5 rounded-lg text-forest hover:bg-meadow disabled:opacity-40"
+                              disabled={cardQty >= Math.max(1, effectiveMax)}
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       <Button
                         variant="primary"
                         size="sm"
+                        className="w-full"
                         disabled={stock <= 0}
                         onClick={() => {
                           setModalError(null);
                           setSelectedSeed(seed);
                           setSelectedGrade('A');
-                          const cap = seed.max_order_quantity_kg
-                            ? Math.min(stock, Number(seed.max_order_quantity_kg))
-                            : stock;
-                          setPurchaseQty(Math.min(50, Math.max(1, cap)));
+                          setPurchaseQty(Math.min(effectiveMax || 1, Math.max(1, cardQty)));
                           if (pickupHubs.length > 0) {
                             setSelectedWarehouseId(pickupHubs[0].id);
                           } else {
@@ -459,7 +652,7 @@ export default function FarmerSeedsPage() {
                         }}
                         leftIcon={<ShoppingCart className="w-4 h-4" />}
                       >
-                        {t('purchase')}
+                        {locale === 'en' ? 'Order Seed' : t('purchase')}
                       </Button>
                     </div>
                   </Card>
@@ -569,23 +762,33 @@ export default function FarmerSeedsPage() {
                             </Badge>
                           </td>
                           <td className="px-6 py-4 text-right">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              leftIcon={<Download className="w-3.5 h-3.5" />}
-                              onClick={() =>
-                                downloadSeedInvoicePdf({
-                                  ...p,
-                                  locale,
-                                  warehouseName: whName,
-                                  farmerName: profile?.name || user?.name,
-                                  farmerPhone: profile?.phone || user?.phone,
-                                  farmerCode: profile?.farmer_code,
-                                })
-                              }
-                            >
-                              PDF
-                            </Button>
+                            <div className="inline-flex items-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                leftIcon={<Receipt className="w-3.5 h-3.5" />}
+                                onClick={() => setInvoiceOrder(p)}
+                              >
+                                {t('orderInvoiceTitle')}
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                leftIcon={<Download className="w-3.5 h-3.5" />}
+                                onClick={() =>
+                                  downloadSeedInvoicePdf({
+                                    ...p,
+                                    locale,
+                                    warehouseName: whName,
+                                    farmerName: profile?.name || user?.name,
+                                    farmerPhone: profile?.phone || user?.phone,
+                                    farmerCode: profile?.farmer_code,
+                                  })
+                                }
+                              >
+                                PDF
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -635,7 +838,7 @@ export default function FarmerSeedsPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setPurchaseQty((q) => Math.max(1, q - 5))}
+                    onClick={() => setPurchaseQty((q) => Math.max(1, q - 1))}
                     className="p-2.5 rounded-xl border border-botanical-line bg-canvas hover:bg-meadow text-forest"
                     aria-label="Decrease quantity"
                   >
@@ -643,7 +846,7 @@ export default function FarmerSeedsPage() {
                   </button>
                   <input
                     type="number"
-                    step="0.5"
+                    step="1"
                     min="1"
                     max={maxOrderKg}
                     required
@@ -653,7 +856,7 @@ export default function FarmerSeedsPage() {
                   />
                   <button
                     type="button"
-                    onClick={() => setPurchaseQty((q) => Math.min(maxOrderKg, q + 5))}
+                    onClick={() => setPurchaseQty((q) => Math.min(maxOrderKg, q + 1))}
                     className="p-2.5 rounded-xl border border-botanical-line bg-canvas hover:bg-meadow text-forest"
                     aria-label="Increase quantity"
                   >
@@ -669,13 +872,13 @@ export default function FarmerSeedsPage() {
                 onChange={(e) => setSelectedGrade(e.target.value as GrainGrade)}
               >
                 <option value="A">
-                  {t('gradeOption', { grade: 'A', price: resolveGradePrice(selectedSeed, 'A') })}
+                  {t('gradeOption', { grade: 'A', price: resolveGradePrice(selectedSeed, 'A', marketRates) })}
                 </option>
                 <option value="B">
-                  {t('gradeOption', { grade: 'B', price: resolveGradePrice(selectedSeed, 'B') })}
+                  {t('gradeOption', { grade: 'B', price: resolveGradePrice(selectedSeed, 'B', marketRates) })}
                 </option>
                 <option value="C">
-                  {t('gradeOption', { grade: 'C', price: resolveGradePrice(selectedSeed, 'C') })}
+                  {t('gradeOption', { grade: 'C', price: resolveGradePrice(selectedSeed, 'C', marketRates) })}
                 </option>
               </Select>
             </div>
@@ -744,12 +947,123 @@ export default function FarmerSeedsPage() {
                 isLoading={purchasing}
                 leftIcon={<CheckCircle2 className="w-4 h-4" />}
               >
-                {t('confirmOrder')}
+                {locale === 'en' ? 'Confirm Seed Order' : t('confirmOrder')}
               </Button>
             </div>
           </form>
         </Modal>
       )}
+
+      {/* Full Order Invoice Modal (matches seed_catalog_screen.dart _OrderInvoiceSheet) */}
+      <Modal
+        isOpen={Boolean(invoiceOrder)}
+        onClose={() => setInvoiceOrder(null)}
+        title={t('orderInvoiceTitle')}
+        description={
+          invoiceOrder
+            ? `Invoice: ${invoiceOrder.invoice_number || `#${invoiceOrder.id.slice(0, 8)}`}`
+            : undefined
+        }
+        maxWidth="md"
+      >
+        {invoiceOrder && (() => {
+          const whName = invoiceOrder.warehouse_id
+            ? warehouseNameMap.get(invoiceOrder.warehouse_id) || t('pickupWarehouse')
+            : t('pickupWarehouse');
+          return (
+            <div className="space-y-4">
+              <div className="p-4 rounded-2xl bg-forest text-white flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs text-canopy-light font-bold">{t('brandName')}</div>
+                  <div className="font-mono text-lg font-bold">
+                    {invoiceOrder.invoice_number || `#${invoiceOrder.id.slice(0, 8)}`}
+                  </div>
+                </div>
+                <Badge
+                  variant={
+                    invoiceOrder.payment_status === 'paid'
+                      ? 'success'
+                      : invoiceOrder.payment_status === 'failed'
+                      ? 'error'
+                      : 'warning'
+                  }
+                >
+                  {tStatus(invoiceOrder.payment_status)}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-canvas border border-botanical-line">
+                  <span className="text-botanical-muted block">Order Date</span>
+                  <span className="font-bold text-forest flex items-center gap-1 mt-0.5">
+                    <Calendar className="w-3.5 h-3.5 text-canopy" />
+                    {formatDate(invoiceOrder.created_at, locale)}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-canvas border border-botanical-line">
+                  <span className="text-botanical-muted block">{t('pickupWarehouse')}</span>
+                  <span className="font-bold text-forest flex items-center gap-1 mt-0.5 truncate">
+                    <MapPin className="w-3.5 h-3.5 text-canopy shrink-0" />
+                    {whName}
+                  </span>
+                </div>
+                {invoiceOrder.pickup_date && (
+                  <div className="p-3 rounded-xl bg-canvas border border-botanical-line col-span-2">
+                    <span className="text-botanical-muted block">{t('preferredPickupDate')}</span>
+                    <span className="font-bold text-forest">
+                      {formatDate(invoiceOrder.pickup_date, locale)}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4 rounded-2xl bg-canvas border border-botanical-line space-y-2 text-xs">
+                <div className="flex justify-between font-bold text-forest text-sm">
+                  <span>{invoiceOrder.seed?.name || t('seedVarietyCol')}</span>
+                  <span>{tGrade(invoiceOrder.grade || 'A')}</span>
+                </div>
+                <div className="flex justify-between text-botanical-muted">
+                  <span>
+                    {invoiceOrder.quantity_kg} {t('kg')} × {formatCurrency(invoiceOrder.price_per_kg, locale)}{t('perKg')}
+                  </span>
+                  <span className="font-mono font-bold text-forest text-base">
+                    {formatCurrency(invoiceOrder.total_amount, locale)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap justify-between gap-2 pt-2 border-t border-botanical-line">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={loadPurchases}
+                  isLoading={purchasesLoading}
+                  leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+                >
+                  {t('refreshStatusBtn')}
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Download className="w-4 h-4" />}
+                  onClick={() =>
+                    downloadSeedInvoicePdf({
+                      ...invoiceOrder,
+                      locale,
+                      warehouseName: whName,
+                      farmerName: profile?.name || user?.name,
+                      farmerPhone: profile?.phone || user?.phone,
+                      farmerCode: profile?.farmer_code,
+                    })
+                  }
+                >
+                  {t('downloadInvoice')}
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
     </div>
   );
 }

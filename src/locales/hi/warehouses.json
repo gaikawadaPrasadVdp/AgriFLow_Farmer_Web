@@ -20,5 +20,13 @@
   "noBookingsYet": "अभी तक कोई गोदाम बुकिंग नहीं",
   "noBookingsDesc": "अपनी कटी हुई उपज को सुरक्षित रखने के लिए गोदाम स्लॉट बुक करें।",
   "warehouseLocation": "स्थान",
-  "bookingReference": "बुकिंग ID"
+  "bookingReference": "बुकिंग ID",
+  "warehouseDetailsTitle": "गोदाम विवरण",
+  "upcomingSlotsLabel": "आगामी ड्रॉप-ऑफ़ स्लॉट",
+  "selectSlotBtn": "स्लॉट चुनें",
+  "availableCapOnly": "केवल उपलब्ध क्षमता",
+  "filterActiveBookings": "सक्रिय",
+  "filterCompletedBookings": "पूर्ण / रद्द",
+  "bookingDetailsTitle": "बुकिंग विवरण",
+  "duplicateBookingWarning": "इस तारीख के लिए इस गोदाम में आपकी एक सक्रिय बुकिंग पहले से मौजूद है।"
 }

@@ -67,6 +67,8 @@
   "crop_Chili": "मिर्च",
   "crop_Pulses": "दालें",
   "crop_Soybean": "सोयाबीन",
+  "crop_Chilli": "मिर्च",
+  "crop_Other": "अन्य",
   "validationRequired": "यह फ़ील्ड आवश्यक है।",
   "validationInvalidPhone": "कृपया सही 10 अंकों का मोबाइल नंबर दर्ज करें।",
   "validationInvalidEmail": "कृपया सही ईमेल पता दर्ज करें।",

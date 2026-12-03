@@ -52,5 +52,13 @@
   "germinationRate": "अंकुरण दर: {{rate}}%",
   "varietyLabel": "किस्म: {{variety}}",
   "perKg": "/किग्रा",
-  "orderConfirmed": "ऑर्डर पुष्टि"
+  "orderConfirmed": "ऑर्डर पुष्टि",
+  "filtersLabel": "फ़िल्टर",
+  "minPriceLabel": "न्यूनतम मूल्य (₹)",
+  "maxPriceLabel": "अधिकतम मूल्य (₹)",
+  "allCropsLabel": "सभी फसलें",
+  "allWarehousesLabel": "सभी गोदाम",
+  "refreshStatusBtn": "स्थिति रीफ्रेश करें",
+  "orderInvoiceTitle": "ऑर्डर चालान",
+  "maxFiftyKgNotice": "प्रति ऑर्डर अधिकतम 50 किग्रा की अनुमति है।"
 }

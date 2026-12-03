@@ -86,23 +86,23 @@ export default function MarketRatesPage() {
       <MarketRateTicker rates={rates} />
 
       {/* Hero Header */}
-      <section className="bg-slate-900 text-white py-14 border-b border-slate-800">
+      <section className="bg-forest text-white py-14 border-b border-canopy/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-canopy/20 border border-canopy-light/30 text-canopy-light text-xs font-semibold">
             <TrendingUp className="w-3.5 h-3.5" />
             <span>{t('liveMandiBenchmarks')}</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight">
+          <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight">
             {t('todaysMandiPrices')}
           </h1>
-          <p className="text-slate-300 text-sm sm:text-base max-w-2xl">
+          <p className="text-meadow/80 text-sm sm:text-base max-w-2xl">
             {t('heroSubheadline')}
           </p>
         </div>
       </section>
 
       {/* Main Content */}
-      <main className="flex-1 py-10 bg-slate-50">
+      <main className="flex-1 py-10 bg-canvas">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           {error && <Alert variant="error">{error}</Alert>}
 
@@ -142,7 +142,7 @@ export default function MarketRatesPage() {
           </Card>
 
           {/* Filter & Search Toolbar */}
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-botanical-line shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
             <div className="w-full md:w-80">
               <Input
                 placeholder="Search crop (e.g. Cotton, Paddy, Wheat)..."
@@ -305,7 +305,7 @@ export default function MarketRatesPage() {
               </p>
             </div>
             <Link href="/register">
-              <Button variant="harvest" size="sm" className="shrink-0 text-slate-950 font-bold">
+              <Button variant="harvest" size="sm" className="shrink-0 font-bold">
                 Register as Farmer
               </Button>
             </Link>

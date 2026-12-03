@@ -16,5 +16,12 @@
   "type_seed_purchase": "Seed Purchase",
   "type_grain_sale": "Grain Sale Payout",
   "type_storage_fee": "Storage Fee",
-  "type_refund": "Refund"
+  "type_refund": "Refund",
+  "totalEarnedLabel": "Total Earned",
+  "totalSpentLabel": "Total Spent",
+  "totalEntriesLabel": "Entries",
+  "downloadStatementPdf": "Statement PDF",
+  "transactionDetailsTitle": "Transaction Details",
+  "fromDateLabel": "From Date",
+  "toDateLabel": "To Date"
 }

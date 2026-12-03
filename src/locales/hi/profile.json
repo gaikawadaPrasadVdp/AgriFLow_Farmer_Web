@@ -31,5 +31,16 @@
   "pushAlertsDesc": "ऑर्डर स्वीकृति और अनाज भुगतान के लिए तुरंत ब्राउज़र अलर्ट प्राप्त करें।",
   "enablePushBtn": "पुश अलर्ट चालू करें",
   "preferredLanguageTitle": "पोर्टल भाषा",
-  "preferredLanguageDesc": "पूरे AgriFlow पोर्टल के लिए अपनी पसंदीदा भाषा चुनें।"
+  "preferredLanguageDesc": "पूरे AgriFlow पोर्टल के लिए अपनी पसंदीदा भाषा चुनें।",
+  "personalInfoTab": "व्यक्तिगत विवरण",
+  "agriDetailsTab": "कृषि विवरण",
+  "documentsTab": "आवश्यक दस्तावेज़",
+  "noBankLinkedTitle": "कोई बैंक खाता लिंक नहीं है",
+  "noBankLinkedDesc": "अनाज बिक्री से सीधे भुगतान प्राप्त करने के लिए अपना बैंक खाता जोड़ें।",
+  "soilTypeLabel": "मिट्टी का प्रकार",
+  "irrigationTypeLabel": "सिंचाई का प्रकार",
+  "primaryCropLabel": "मुख्य फसल",
+  "secondaryCropLabel": "द्वितीयक फसल",
+  "confirmAccountNumberLabel": "खाता संख्या की पुष्टि करें",
+  "legalSupportTitle": "सहायता, सपोर्ट और कानूनी जानकारी"
 }

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth, useLocale, useToast } from '@/context';
 import { grainSaleService, warehouseService } from '@/services';
-import { WarehousePublic, WarehouseSlotPublic, BookingOut, BookSlotIn, GrainOfferOut } from '@/types';
+import { WarehousePublic, WarehouseSlotPublic, BookingOut, BookSlotIn, GrainOfferOut, MarketRateOut } from '@/types';
 import {
   Card,
   Button,
@@ -18,9 +18,10 @@ import {
   Tabs,
   PaginationBar,
 } from '@/components/ui';
-import { formatDate, formatNumber, parseApiError, safeArray } from '@/lib/utils';
+import { formatCurrency, formatDate, formatNumber, parseApiError, safeArray } from '@/lib/utils';
 import { formatQuintals } from '@/lib/cropAssets';
 import { useDelayedLoading } from '@/lib/useDelayedLoading';
+import { validateDeliveryOriginMessage, validateFutureOrTodayDateMessage } from '@/lib/validations';
 import {
   Warehouse,
   Calendar,
@@ -30,16 +31,32 @@ import {
   Building,
   RefreshCw,
   Search,
+  Phone,
+  Eye,
+  AlertTriangle,
 } from 'lucide-react';
+
+interface ConfirmedBookingSummary {
+  bookingId: string;
+  warehouseName: string;
+  grainType: string;
+  quantityKg: number;
+  bookingDate: string;
+  slotLabel?: string;
+  vehicleNumber?: string;
+  deliveryAddress: string;
+  status: string;
+}
 
 export default function FarmerWarehousesPage() {
   const { profile } = useAuth();
   const { showToast } = useToast();
-  const { t, tStatus, tCrop, tGrade, locale } = useLocale();
+  const { t, tStatus, tCrop, locale } = useLocale();
   const [activeTab, setActiveTab] = useState<'warehouses' | 'bookings'>('warehouses');
   const [warehouses, setWarehouses] = useState<WarehousePublic[]>([]);
   const [bookings, setBookings] = useState<BookingOut[]>([]);
   const [grainOffers, setGrainOffers] = useState<GrainOfferOut[]>([]);
+  const [marketRates, setMarketRates] = useState<MarketRateOut[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [bookingsLoading, setBookingsLoading] = useState<boolean>(false);
   const showHubsSkeleton = useDelayedLoading(loading && warehouses.length === 0, 300);
@@ -47,9 +64,15 @@ export default function FarmerWarehousesPage() {
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Warehouse search & status filter
+  // Warehouse search, district & capacity filter (matches grain_sales_screen.dart)
   const [hubSearch, setHubSearch] = useState('');
-  const [hubStatusFilter, setHubStatusFilter] = useState('all');
+  const [hubDistrictFilter, setHubDistrictFilter] = useState('all');
+  const [availableOnly, setAvailableOnly] = useState(false);
+
+  // Warehouse Details Modal (matches _showWarehouseDetailsSheet)
+  const [detailWarehouse, setDetailWarehouse] = useState<WarehousePublic | null>(null);
+  const [detailSlots, setDetailSlots] = useState<WarehouseSlotPublic[]>([]);
+  const [loadingDetailSlots, setLoadingDetailSlots] = useState(false);
 
   // Bookings pagination & filter
   const [page, setPage] = useState(1);
@@ -57,6 +80,10 @@ export default function FarmerWarehousesPage() {
   const [totalBookings, setTotalBookings] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [statusFilter, setStatusFilter] = useState('all');
+
+  // Booking Details & Confirmation Pass Modals
+  const [detailBooking, setDetailBooking] = useState<BookingOut | null>(null);
+  const [confirmedPass, setConfirmedPass] = useState<ConfirmedBookingSummary | null>(null);
 
   // Booking Modal State
   const todayStr = new Date().toISOString().split('T')[0];
@@ -99,7 +126,11 @@ export default function FarmerWarehousesPage() {
   const loadBookings = useCallback(async () => {
     setBookingsLoading(true);
     try {
-      const bRes = await warehouseService.getBookings(page, pageSize, statusFilter);
+      const apiStatus =
+        statusFilter === 'active_group' || statusFilter === 'completed_group'
+          ? 'all'
+          : statusFilter;
+      const bRes = await warehouseService.getBookings(page, pageSize, apiStatus);
       setBookings(safeArray(bRes.data));
       setTotalBookings(bRes.pagination?.total || 0);
       setTotalPages(bRes.pagination?.total_pages || 1);
@@ -121,6 +152,10 @@ export default function FarmerWarehousesPage() {
         setGrainOffers(active);
       })
       .catch(() => {});
+    grainSaleService
+      .getMarketRates()
+      .then((res) => setMarketRates(safeArray(res.data)))
+      .catch(() => {});
   }, [loadWarehouses]);
 
   useEffect(() => {
@@ -141,7 +176,28 @@ export default function FarmerWarehousesPage() {
     if (qty && Number(qty) > 0) setQuantityKg(Number(qty));
   }, []);
 
-  const handleOpenBookModal = async (w: WarehousePublic) => {
+  const handleOpenWarehouseDetails = async (w: WarehousePublic) => {
+    setDetailWarehouse(w);
+    setLoadingDetailSlots(true);
+    try {
+      const res = await warehouseService.getSlots(w.id);
+      const list = safeArray<WarehouseSlotPublic>(res.data).filter(
+        (s) =>
+          s.status !== 'closed' &&
+          s.status !== 'full' &&
+          s.available_bookings > 0 &&
+          (!s.slot_date || s.slot_date.slice(0, 10) >= todayStr)
+      );
+      setDetailSlots(list);
+    } catch {
+      setDetailSlots([]);
+    } finally {
+      setLoadingDetailSlots(false);
+    }
+  };
+
+  const handleOpenBookModal = async (w: WarehousePublic, preselectedSlot?: WarehouseSlotPublic) => {
+    setDetailWarehouse(null);
     setSelectedWarehouse(w);
     setModalError(null);
     setLoadingSlots(true);
@@ -160,7 +216,12 @@ export default function FarmerWarehousesPage() {
           (!s.slot_date || s.slot_date.slice(0, 10) >= todayStr)
       );
       setSlots(list);
-      if (list.length > 0) {
+      if (preselectedSlot) {
+        setSlotId(preselectedSlot.id);
+        if (preselectedSlot.slot_date) {
+          setBookingDate(preselectedSlot.slot_date.slice(0, 10));
+        }
+      } else if (list.length > 0) {
         setSlotId(list[0].id);
         if (list[0].slot_date) {
           setBookingDate(list[0].slot_date.slice(0, 10));
@@ -176,15 +237,32 @@ export default function FarmerWarehousesPage() {
     }
   };
 
+  const duplicateActiveBooking = useMemo(() => {
+    if (!selectedWarehouse || !bookingDate) return null;
+    return (
+      bookings.find(
+        (b) =>
+          b.warehouse?.id === selectedWarehouse.id &&
+          b.booking_date?.slice(0, 10) === bookingDate.slice(0, 10) &&
+          (b.status === 'pending' || b.status === 'confirmed')
+      ) || null
+    );
+  }, [bookings, selectedWarehouse, bookingDate]);
+
   const handleBookSlotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedWarehouse) return;
+    if (!selectedWarehouse || bookingSubmitting) return;
     setModalError(null);
 
     const qty = Number(quantityKg);
     const trimmedGrain = grainType.trim();
     const trimmedAddr = deliveryAddress.trim();
+    const availCap = Number(selectedWarehouse.available_capacity ?? 0);
 
+    if (availCap <= 0) {
+      setModalError('This warehouse currently has zero available intake capacity.');
+      return;
+    }
     if (trimmedGrain.length < 2) {
       setModalError(t('validationRequired'));
       return;
@@ -193,12 +271,22 @@ export default function FarmerWarehousesPage() {
       setModalError(t('validationPositiveNumber'));
       return;
     }
-    if (!bookingDate || bookingDate < todayStr) {
-      setModalError(t('selectValidDate'));
+    if (availCap > 0 && qty > availCap) {
+      setModalError(`Requested quantity exceeds available hub capacity (${formatNumber(availCap)} kg).`);
       return;
     }
-    if (trimmedAddr.length < 4) {
-      setModalError(t('validationRequired'));
+    const dateErr = validateFutureOrTodayDateMessage(bookingDate, 'Booking date');
+    if (dateErr) {
+      setModalError(dateErr);
+      return;
+    }
+    const addrErr = validateDeliveryOriginMessage(trimmedAddr);
+    if (addrErr) {
+      setModalError(addrErr);
+      return;
+    }
+    if (duplicateActiveBooking) {
+      setModalError(t('duplicateBookingWarning'));
       return;
     }
 
@@ -216,11 +304,25 @@ export default function FarmerWarehousesPage() {
         notes: notes.trim() || undefined,
       };
 
+      const pickedSlot = slots.find((s) => s.id === slotId);
       const res = await warehouseService.bookSlot(payload);
       if (res.data) {
         const msg = `${selectedWarehouse.name} (${tStatus(res.data.status)})`;
         setSuccessMsg(t('bookingSuccess'));
         showToast({ title: t('bookingSuccess'), message: msg, variant: 'success' });
+        setConfirmedPass({
+          bookingId: res.data.booking_id,
+          warehouseName: selectedWarehouse.name,
+          grainType: trimmedGrain,
+          quantityKg: qty,
+          bookingDate,
+          slotLabel: pickedSlot
+            ? pickedSlot.slot_time || `${pickedSlot.start_time} - ${pickedSlot.end_time}`
+            : 'Direct Warehouse Intake',
+          vehicleNumber: vehicleNumber.trim() ? vehicleNumber.trim().toUpperCase() : undefined,
+          deliveryAddress: trimmedAddr,
+          status: res.data.status,
+        });
         setSelectedWarehouse(null);
         setVehicleNumber('');
         setNotes('');
@@ -252,6 +354,15 @@ export default function FarmerWarehousesPage() {
     }
   };
 
+  const warehouseDistricts = useMemo(() => {
+    const set = new Set<string>();
+    warehouses.forEach((w) => {
+      const loc = (w.location || '').trim();
+      if (loc) set.add(loc);
+    });
+    return Array.from(set).sort();
+  }, [warehouses]);
+
   const visibleWarehouses = useMemo(() => {
     const q = hubSearch.trim().toLowerCase();
     return warehouses.filter((w) => {
@@ -260,12 +371,27 @@ export default function FarmerWarehousesPage() {
         w.name.toLowerCase().includes(q) ||
         (w.location || '').toLowerCase().includes(q) ||
         (w.address || '').toLowerCase().includes(q);
-      const matchesStatus =
-        hubStatusFilter === 'all' ||
-        (hubStatusFilter === 'available' ? w.status !== 'Full' && Number(w.available_capacity) > 0 : w.status === hubStatusFilter);
-      return matchesQ && matchesStatus;
+      const matchesDistrict =
+        hubDistrictFilter === 'all' || (w.location || '').trim() === hubDistrictFilter;
+      const matchesAvail = !availableOnly || (w.status !== 'Full' && Number(w.available_capacity) > 0);
+      return matchesQ && matchesDistrict && matchesAvail;
     });
-  }, [warehouses, hubSearch, hubStatusFilter]);
+  }, [warehouses, hubSearch, hubDistrictFilter, availableOnly]);
+
+  const visibleBookings = useMemo(() => {
+    const activeSet = new Set(['pending', 'confirmed', 'delivered', 'inspected']);
+    const list = bookings.filter((b) => {
+      if (statusFilter === 'active_group') return activeSet.has(b.status);
+      if (statusFilter === 'completed_group') return b.status === 'completed' || b.status === 'cancelled';
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      const aActive = activeSet.has(a.status) ? 0 : 1;
+      const bActive = activeSet.has(b.status) ? 0 : 1;
+      if (aActive !== bActive) return aActive - bActive;
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+  }, [bookings, statusFilter]);
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -322,33 +448,51 @@ export default function FarmerWarehousesPage() {
             </Alert>
           )}
 
-          <div className="bg-white p-4 rounded-2xl border border-botanical-line shadow-xs flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-            <div className="w-full sm:w-80">
-              <Input
-                placeholder={t('search')}
-                value={hubSearch}
-                onChange={(e) => setHubSearch(e.target.value)}
-                leftIcon={<Search className="w-4 h-4" />}
-              />
-            </div>
-            <div className="w-full sm:w-44">
-              <Select
-                aria-label={t('statusCol')}
-                value={hubStatusFilter}
-                onChange={(e) => setHubStatusFilter(e.target.value)}
-              >
-                <option value="all">{t('all')}</option>
-                <option value="available">{t('status_active')}</option>
-                <option value="Moderate">Moderate</option>
-                <option value="Full">Full</option>
-              </Select>
+          <div className="bg-white p-4 rounded-2xl border border-botanical-line shadow-xs space-y-3">
+            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+              <div className="w-full sm:w-80">
+                <Input
+                  placeholder={t('search')}
+                  value={hubSearch}
+                  onChange={(e) => setHubSearch(e.target.value)}
+                  leftIcon={<Search className="w-4 h-4" />}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-botanical-muted cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={availableOnly}
+                    onChange={(e) => setAvailableOnly(e.target.checked)}
+                    className="rounded border-botanical-line text-canopy focus:ring-canopy"
+                  />
+                  {t('availableCapOnly')}
+                </label>
+
+                {warehouseDistricts.length > 0 && (
+                  <div className="w-48">
+                    <Select
+                      aria-label={t('warehouseLocation')}
+                      value={hubDistrictFilter}
+                      onChange={(e) => setHubDistrictFilter(e.target.value)}
+                    >
+                      <option value="all">{t('all')} Locations</option>
+                      {warehouseDistricts.map((loc) => (
+                        <option key={loc} value={loc}>
+                          {loc}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
           {showHubsSkeleton ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="p-6 rounded-2xl bg-white border border-slate-200 space-y-3">
+                <div key={i} className="p-6 rounded-2xl bg-white border border-botanical-line space-y-3">
                   <Skeleton className="h-6 w-1/2" />
                   <Skeleton className="h-12 w-full" />
                   <Skeleton className="h-9 w-full" />
@@ -356,7 +500,7 @@ export default function FarmerWarehousesPage() {
               ))}
             </div>
           ) : visibleWarehouses.length === 0 ? (
-            <Card className="p-12 text-center text-slate-500">
+            <Card className="p-12 text-center text-botanical-muted">
               <p className="font-bold text-forest">{t('noWarehousesFound')}</p>
               <p className="text-xs mt-1">{t('noWarehousesDesc')}</p>
             </Card>
@@ -367,7 +511,7 @@ export default function FarmerWarehousesPage() {
                 const totalKg = Number(w.capacity ?? w.total_capacity_kg ?? 0);
                 const isFull = w.status === 'Full' || availKg <= 0;
                 return (
-                  <Card key={w.id} className="flex flex-col justify-between hover:border-harvest-300 transition-all p-6">
+                  <Card key={w.id} className="flex flex-col justify-between hover:border-canopy/50 transition-all p-6">
                     <div className="space-y-4">
                       <div className="flex items-start justify-between">
                         <div className="w-12 h-12 rounded-2xl bg-harvest-50 text-harvest-700 flex items-center justify-center font-bold">
@@ -388,8 +532,8 @@ export default function FarmerWarehousesPage() {
                       </div>
 
                       <div>
-                        <h3 className="text-xl font-bold text-slate-900">{w.name}</h3>
-                        <p className="text-xs font-semibold text-harvest-700 flex items-center gap-1 mt-0.5">
+                        <h3 className="font-display text-xl font-bold text-forest">{w.name}</h3>
+                        <p className="text-xs font-semibold text-canopy flex items-center gap-1 mt-0.5">
                           <MapPin className="w-3.5 h-3.5 shrink-0" />
                           <span>{w.location || w.address}</span>
                         </p>
@@ -421,23 +565,35 @@ export default function FarmerWarehousesPage() {
                         {w.contact_number && (
                           <div className="flex items-center justify-between">
                             <span>{t('navPublicContact')}:</span>
-                            <span className="font-mono font-medium text-forest">{w.contact_number}</span>
+                            <a
+                              href={`tel:${w.contact_number}`}
+                              className="font-mono font-medium text-canopy-deep hover:underline"
+                            >
+                              {w.contact_number}
+                            </a>
                           </div>
                         )}
                       </div>
                     </div>
 
-                    <div className="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-xs text-slate-400 font-medium">{t('storageHubs')}</span>
+                    <div className="pt-5 mt-5 border-t border-botanical-line flex items-center justify-between gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleOpenWarehouseDetails(w)}
+                        leftIcon={<Eye className="w-3.5 h-3.5" />}
+                      >
+                        {t('viewDetails')}
+                      </Button>
                       <Button
                         variant="harvest"
                         size="sm"
                         disabled={isFull}
                         onClick={() => handleOpenBookModal(w)}
-                        leftIcon={<Calendar className="w-4 h-4 text-slate-950" />}
-                        className="text-slate-950 font-bold"
+                        leftIcon={<Calendar className="w-4 h-4 text-forest" />}
+                        className="text-forest font-bold"
                       >
-                        {t('bookSlot')}
+                        {locale === 'en' ? 'Book Slot' : t('bookSlot')}
                       </Button>
                     </div>
                   </Card>
@@ -451,24 +607,32 @@ export default function FarmerWarehousesPage() {
       {/* TAB 2: MY BOOKINGS */}
       {activeTab === 'bookings' && (
         <div className="space-y-4 animate-fadeIn">
-          {/* Status Filter */}
+          {/* Status Filter (with Active / Completed & Cancelled chips matching App) */}
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory">
-              {['all', 'pending', 'confirmed', 'delivered', 'completed', 'cancelled'].map((st) => (
+              {[
+                { id: 'all', label: tStatus('all') },
+                { id: 'active_group', label: t('filterActiveBookings') },
+                { id: 'completed_group', label: t('filterCompletedBookings') },
+                { id: 'pending', label: tStatus('pending') },
+                { id: 'confirmed', label: tStatus('confirmed') },
+                { id: 'completed', label: tStatus('completed') },
+                { id: 'cancelled', label: tStatus('cancelled') },
+              ].map((st) => (
                 <button
-                  key={st}
+                  key={st.id}
                   type="button"
                   onClick={() => {
-                    setStatusFilter(st);
+                    setStatusFilter(st.id);
                     setPage(1);
                   }}
                   className={`snap-start px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
-                    statusFilter === st
+                    statusFilter === st.id
                       ? 'bg-forest text-white shadow-xs'
                       : 'bg-white text-botanical-muted border border-botanical-line hover:bg-meadow'
                   }`}
                 >
-                  {tStatus(st)}
+                  {st.label}
                 </button>
               ))}
             </div>
@@ -476,11 +640,11 @@ export default function FarmerWarehousesPage() {
 
           {showBookingsSkeleton ? (
             <TableSkeleton rows={5} />
-          ) : bookings.length === 0 ? (
+          ) : visibleBookings.length === 0 ? (
             <Card className="p-12 text-center space-y-3">
-              <Calendar className="w-12 h-12 text-slate-300 mx-auto" />
-              <h3 className="font-bold text-slate-800">{t('noBookingsYet')}</h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              <Calendar className="w-12 h-12 text-botanical-faint mx-auto" />
+              <h3 className="font-bold text-forest">{t('noBookingsYet')}</h3>
+              <p className="text-xs text-botanical-muted max-w-sm mx-auto">
                 {t('noBookingsDesc')}
               </p>
               <Button variant="primary" size="sm" onClick={() => setActiveTab('warehouses')}>
@@ -501,30 +665,34 @@ export default function FarmerWarehousesPage() {
                       <th className="px-6 py-4 text-right">{t('cancelBookingBtn')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {bookings.map((b) => {
+                  <tbody className="divide-y divide-botanical-line">
+                    {visibleBookings.map((b) => {
                       const canCancel = b.status === 'pending' || b.status === 'confirmed';
                       return (
-                        <tr key={b.id} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="px-6 py-4 font-bold text-xs text-slate-900">
+                        <tr
+                          key={b.id}
+                          className="hover:bg-canvas/70 transition-colors cursor-pointer"
+                          onClick={() => setDetailBooking(b)}
+                        >
+                          <td className="px-6 py-4 font-mono font-bold text-xs text-forest">
                             #{b.id.slice(0, 8)}
                           </td>
                           <td className="px-6 py-4">
-                            <span className="font-bold text-slate-900 block">
+                            <span className="font-bold text-forest block">
                               {b.warehouse?.name || t('storageHubs')}
                             </span>
-                            <span className="text-xs text-slate-400">
+                            <span className="text-xs text-botanical-muted">
                               {formatDate(b.booking_date, locale)}
                               {b.slot_time ? ` • ${b.slot_time}` : ''}
                             </span>
                             {b.vehicle_number && (
                               <span className="inline-block mt-1 px-2 py-0.5 rounded bg-meadow text-forest font-mono text-[10px] font-bold">
-                                {b.vehicle_number}
+                                Vehicle: {b.vehicle_number}
                               </span>
                             )}
                           </td>
-                          <td className="px-6 py-4 font-semibold text-slate-800">{tCrop(b.grain_type)}</td>
-                          <td className="px-6 py-4 font-bold text-emerald-700">{formatNumber(b.quantity_kg, locale)} {t('kg')}</td>
+                          <td className="px-6 py-4 font-semibold text-forest">{tCrop(b.grain_type)}</td>
+                          <td className="px-6 py-4 font-mono font-bold text-canopy-deep">{formatNumber(b.quantity_kg, locale)} {t('kg')}</td>
                           <td className="px-6 py-4">
                             <Badge
                               variant={
@@ -541,19 +709,19 @@ export default function FarmerWarehousesPage() {
                               {tStatus(b.status)}
                             </Badge>
                           </td>
-                          <td className="px-6 py-4 text-right">
+                          <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                             {canCancel ? (
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => setCancelTarget(b)}
-                                leftIcon={<Trash2 className="w-3.5 h-3.5 text-red-500" />}
-                                className="text-red-600 hover:bg-red-50"
+                                leftIcon={<Trash2 className="w-3.5 h-3.5 text-clay-alert" />}
+                                className="text-clay-alert hover:bg-red-50"
                               >
-                                {t('cancel')}
+                                {locale === 'en' ? 'Cancel' : t('cancel')}
                               </Button>
                             ) : (
-                              <span className="text-xs text-slate-400">—</span>
+                              <span className="text-xs text-botanical-faint">—</span>
                             )}
                           </td>
                         </tr>
@@ -658,7 +826,7 @@ export default function FarmerWarehousesPage() {
 
               {loadingSlots ? (
                 <div className="space-y-1.5">
-                  <span className="text-xs font-semibold text-slate-700 block">Loading Slots...</span>
+                  <span className="text-xs font-semibold text-forest block">Loading Slots...</span>
                   <Skeleton className="h-10 w-full" />
                 </div>
               ) : slots.length > 0 ? (
@@ -716,6 +884,15 @@ export default function FarmerWarehousesPage() {
               onChange={(e) => setNotes(e.target.value)}
             />
 
+            {duplicateActiveBooking && (
+              <Alert variant="warning">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{t('duplicateBookingWarning')}</span>
+                </div>
+              </Alert>
+            )}
+
             {/* Feedforward Capacity Impact Preview */}
             <div className="p-3.5 rounded-xl bg-meadow/60 border border-botanical-line flex items-center justify-between text-xs">
               <span className="font-semibold text-forest">Remaining hub space after booking:</span>
@@ -724,7 +901,7 @@ export default function FarmerWarehousesPage() {
               </span>
             </div>
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+            <div className="flex justify-end gap-3 pt-4 border-t border-botanical-line">
               <Button type="button" variant="outline" size="md" onClick={() => setSelectedWarehouse(null)}>
                 {t('cancel')}
               </Button>
@@ -732,10 +909,11 @@ export default function FarmerWarehousesPage() {
                 variant="primary"
                 size="md"
                 type="submit"
+                disabled={Boolean(duplicateActiveBooking)}
                 isLoading={bookingSubmitting}
                 leftIcon={<CheckCircle2 className="w-4 h-4" />}
               >
-                {t('bookSlot')}
+                {locale === 'en' ? 'Confirm Slot Booking' : t('bookSlot')}
               </Button>
             </div>
           </form>
@@ -760,11 +938,242 @@ export default function FarmerWarehousesPage() {
               onClick={handleConfirmCancel}
               isLoading={cancelling}
             >
-              {t('confirm')}
+              {locale === 'en' ? 'Confirm Cancellation' : t('confirm')}
             </Button>
           </div>
         </Modal>
       )}
+
+      {/* Warehouse Details & Open Slots Modal (matches grain_sales_screen.dart _showWarehouseDetailsSheet) */}
+      <Modal
+        isOpen={Boolean(detailWarehouse)}
+        onClose={() => setDetailWarehouse(null)}
+        title={detailWarehouse?.name || t('warehouseDetailsTitle')}
+        description={detailWarehouse ? detailWarehouse.location || detailWarehouse.address : undefined}
+        maxWidth="lg"
+      >
+        {detailWarehouse && (() => {
+          const totalKg = Number(detailWarehouse.capacity ?? detailWarehouse.total_capacity_kg ?? 0);
+          const availKg = Number(detailWarehouse.available_capacity ?? 0);
+          const usedKg = Math.max(0, totalKg - availKg);
+          const gradeARates = marketRates.filter((r) => String(r.grade).toUpperCase() === 'A');
+          return (
+            <div className="space-y-5">
+              <div className="p-4 rounded-2xl bg-canvas border border-botanical-line space-y-3">
+                <div className="flex items-center justify-between text-xs font-bold text-forest">
+                  <span>Capacity Utilization</span>
+                  <span className="font-mono">
+                    {formatQuintals(availKg)} free of {formatQuintals(totalKg)}
+                  </span>
+                </div>
+                {totalKg > 0 && (
+                  <div className="w-full h-2.5 bg-white rounded-full overflow-hidden border border-botanical-line">
+                    <div
+                      className="h-full bg-canopy rounded-full"
+                      style={{ width: `${Math.min(100, Math.round((usedKg / totalKg) * 100))}%` }}
+                    />
+                  </div>
+                )}
+                {detailWarehouse.contact_number && (
+                  <a
+                    href={`tel:${detailWarehouse.contact_number}`}
+                    className="inline-flex items-center gap-2 text-xs font-bold text-canopy-deep hover:underline"
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                    Call Manager: {detailWarehouse.contact_number}
+                  </a>
+                )}
+              </div>
+
+              {gradeARates.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-xs font-extrabold text-forest uppercase tracking-wider">
+                    Accepted Crops &amp; Grade A Rates
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {gradeARates.slice(0, 8).map((r) => (
+                      <span
+                        key={`${r.crop_type}-${r.grade}`}
+                        className="px-3 py-1.5 rounded-xl bg-meadow text-forest text-xs font-semibold border border-canopy/20"
+                      >
+                        {tCrop(r.crop_type)} • <span className="font-mono font-bold">{formatCurrency(r.price_per_kg, locale)}/kg</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <div className="text-xs font-extrabold text-forest uppercase tracking-wider">
+                  {t('upcomingSlotsLabel')}
+                </div>
+                {loadingDetailSlots ? (
+                  <Skeleton className="h-20 w-full rounded-xl" />
+                ) : detailSlots.length === 0 ? (
+                  <p className="text-xs text-botanical-muted p-3 rounded-xl bg-canvas border border-botanical-line">
+                    Direct warehouse intake is open on your chosen delivery date.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {detailSlots.map((slot) => (
+                      <div
+                        key={slot.id}
+                        className="p-3 rounded-xl bg-canvas border border-botanical-line flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div>
+                          <div className="font-bold text-forest">
+                            {formatDate(slot.slot_date, locale)} • {slot.slot_time || `${slot.start_time} - ${slot.end_time}`}
+                          </div>
+                          <div className="text-botanical-muted font-mono">
+                            {formatNumber(slot.available_weight_kg, locale)} {t('kg')} open ({slot.available_bookings} bookings left)
+                          </div>
+                        </div>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => handleOpenBookModal(detailWarehouse, slot)}
+                        >
+                          {t('selectSlotBtn')}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-2 border-t border-botanical-line">
+                <Button variant="outline" size="sm" onClick={() => setDetailWarehouse(null)}>
+                  {t('close')}
+                </Button>
+                <Button
+                  variant="harvest"
+                  size="sm"
+                  disabled={availKg <= 0}
+                  onClick={() => handleOpenBookModal(detailWarehouse)}
+                >
+                  {locale === 'en' ? 'Book Slot' : t('bookSlot')}
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
+
+      {/* Booking Details Modal (matches grain_sales_screen.dart _showBookingDetails) */}
+      <Modal
+        isOpen={Boolean(detailBooking)}
+        onClose={() => setDetailBooking(null)}
+        title={t('bookingDetailsTitle')}
+        description={detailBooking ? `Booking #${detailBooking.id.slice(0, 8)}` : undefined}
+        maxWidth="md"
+      >
+        {detailBooking && (
+          <div className="space-y-4 text-xs">
+            <div className="p-4 rounded-2xl bg-forest text-white flex items-center justify-between">
+              <div>
+                <div className="font-bold text-sm">{detailBooking.warehouse?.name || t('storageHubs')}</div>
+                <div className="text-meadow/80">
+                  {formatDate(detailBooking.booking_date, locale)}
+                  {detailBooking.slot_time ? ` • ${detailBooking.slot_time}` : ''}
+                </div>
+              </div>
+              <Badge variant={detailBooking.status === 'cancelled' ? 'error' : 'success'}>
+                {tStatus(detailBooking.status)}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-3 rounded-xl bg-canvas border border-botanical-line">
+                <span className="text-botanical-muted block">{t('commodityLabel')}</span>
+                <span className="font-bold text-forest text-sm">{tCrop(detailBooking.grain_type)}</span>
+              </div>
+              <div className="p-3 rounded-xl bg-canvas border border-botanical-line">
+                <span className="text-botanical-muted block">{t('quantityCol')}</span>
+                <span className="font-mono font-bold text-forest text-sm">
+                  {formatNumber(detailBooking.quantity_kg, locale)} {t('kg')}
+                </span>
+              </div>
+              <div className="p-3 rounded-xl bg-canvas border border-botanical-line col-span-2">
+                <span className="text-botanical-muted block">Origin / Dispatch Point</span>
+                <span className="font-semibold text-forest">{detailBooking.delivery_address}</span>
+              </div>
+              {detailBooking.vehicle_number && (
+                <div className="p-3 rounded-xl bg-canvas border border-botanical-line col-span-2">
+                  <span className="text-botanical-muted block">Vehicle Number</span>
+                  <span className="font-mono font-bold text-forest">{detailBooking.vehicle_number}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-botanical-line">
+              {(detailBooking.status === 'pending' || detailBooking.status === 'confirmed') && (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => {
+                    const target = detailBooking;
+                    setDetailBooking(null);
+                    setCancelTarget(target);
+                  }}
+                >
+                  {t('cancelBookingBtn')}
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => setDetailBooking(null)}>
+                {t('close')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Booking Confirmation Pass Modal (matches grain_sales_screen.dart confirmation sheet) */}
+      <Modal
+        isOpen={Boolean(confirmedPass)}
+        onClose={() => setConfirmedPass(null)}
+        title={t('bookingSuccess')}
+        description={confirmedPass ? `Confirmation #${confirmedPass.bookingId.slice(0, 8)}` : undefined}
+        maxWidth="md"
+      >
+        {confirmedPass && (
+          <div className="space-y-4 text-xs">
+            <div className="p-4 rounded-2xl bg-meadow border border-canopy/30 flex items-center gap-3">
+              <CheckCircle2 className="w-8 h-8 text-canopy-deep shrink-0" />
+              <div>
+                <div className="font-bold text-sm text-forest">{confirmedPass.warehouseName}</div>
+                <div className="text-canopy-deep">
+                  {formatDate(confirmedPass.bookingDate, locale)} • {confirmedPass.slotLabel}
+                </div>
+              </div>
+            </div>
+            <div className="p-4 rounded-2xl bg-canvas border border-botanical-line space-y-2">
+              <div className="flex justify-between">
+                <span className="text-botanical-muted">Commodity</span>
+                <strong className="text-forest">{tCrop(confirmedPass.grainType)}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-botanical-muted">Quantity</span>
+                <strong className="font-mono text-forest">{formatNumber(confirmedPass.quantityKg, locale)} kg</strong>
+              </div>
+              {confirmedPass.vehicleNumber && (
+                <div className="flex justify-between">
+                  <span className="text-botanical-muted">Vehicle</span>
+                  <strong className="font-mono text-forest">{confirmedPass.vehicleNumber}</strong>
+                </div>
+              )}
+              <div className="flex justify-between gap-4">
+                <span className="text-botanical-muted shrink-0">Origin</span>
+                <strong className="text-forest text-right">{confirmedPass.deliveryAddress}</strong>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button variant="primary" size="sm" onClick={() => setConfirmedPass(null)}>
+                Done
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

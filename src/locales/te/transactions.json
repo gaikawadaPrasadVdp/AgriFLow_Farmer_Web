@@ -16,5 +16,12 @@
   "type_seed_purchase": "విత్తన కొనుగోలు",
   "type_grain_sale": "ధాన్యం అమ్మకం ఆదాయం",
   "type_storage_fee": "గిడ్డంగి రుసుము",
-  "type_refund": "రీఫండ్"
+  "type_refund": "రీఫండ్",
+  "totalEarnedLabel": "మొత్తం ఆదాయం",
+  "totalSpentLabel": "మొత్తం ఖర్చు",
+  "totalEntriesLabel": "లావాదేవీలు",
+  "downloadStatementPdf": "స్టేట్‌మెంట్ PDF",
+  "transactionDetailsTitle": "లావాదేవీ వివరాలు",
+  "fromDateLabel": "ప్రారంభ తేదీ",
+  "toDateLabel": "ముగింపు తేదీ"
 }

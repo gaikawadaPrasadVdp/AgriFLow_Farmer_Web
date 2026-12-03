@@ -3,9 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAuth, useLocale, useToast } from '@/context';
-import { cropService } from '@/services';
+import { cropService, farmerService } from '@/services';
 import { useInvalidateFarmerData } from '@/hooks/useFarmerQueries';
-import { CropOut, CropCreateIn, CropStage, CropStatus, CropUpdateIn } from '@/types';
+import { CropOut, CropCreateIn, CropStage, CropStatus, CropUpdateIn, VisitOut } from '@/types';
 import {
   Card,
   Button,
@@ -17,11 +17,23 @@ import {
   Skeleton,
   Alert,
   PaginationBar,
-  Tooltip,
 } from '@/components/ui';
 import { formatDate, parseApiError, safeArray } from '@/lib/utils';
 import { getCropAssetPath } from '@/lib/cropAssets';
 import { useDelayedLoading } from '@/lib/useDelayedLoading';
+import {
+  calculateAvailableAcres,
+  calculateCultivatedAcres,
+  calculateHarvestedAcres,
+  formatAcres,
+  validateCropAcreage,
+  validateTotalLandUpdate,
+} from '@/lib/landValidation';
+import {
+  validateCustomCropNameMessage,
+  validateOptionalLocationMessage,
+  validateSowingDateMessage,
+} from '@/lib/validations';
 import {
   Trees,
   PlusCircle,
@@ -33,14 +45,27 @@ import {
   Pencil,
   Archive,
   CheckCircle2,
+  Calendar,
+  MapPin,
 } from 'lucide-react';
 
+const CROP_STAGE_ORDER: CropStage[] = ['Sowing', 'Growing', 'Maturity', 'Harvest'];
+
+function getStageIndex(stage?: string | null): number {
+  const s = (stage || '').toLowerCase();
+  if (s.includes('harvest')) return 3;
+  if (s.includes('matur')) return 2;
+  if (s.includes('grow')) return 1;
+  return 0;
+}
+
 export default function CropsPage() {
-  const { profile } = useAuth();
-  const { t } = useLocale();
+  const { profile, refreshProfile } = useAuth();
+  const { t, tCrop, tStatus, locale } = useLocale();
   const { showToast } = useToast();
   const { invalidateDashboard, invalidateCrops } = useInvalidateFarmerData();
   const [crops, setCrops] = useState<CropOut[]>([]);
+  const [visits, setVisits] = useState<VisitOut[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const showSkeleton = useDelayedLoading(loading && crops.length === 0, 300);
   const [error, setError] = useState<string | null>(null);
@@ -54,10 +79,17 @@ export default function CropsPage() {
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(9);
 
+  // Edit Landholding Modal State (matches crops_screen.dart _EditLandSheet)
+  const [isEditLandOpen, setIsEditLandOpen] = useState(false);
+  const [landInput, setLandInput] = useState('');
+  const [landError, setLandError] = useState<string | null>(null);
+  const [savingLand, setSavingLand] = useState(false);
+
   // Register Modal State
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [customCropType, setCustomCropType] = useState('');
   const [newCrop, setNewCrop] = useState<CropCreateIn>({
     crop_name: '',
     crop_type: 'Cotton',
@@ -160,9 +192,17 @@ export default function CropsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await cropService.getCrops(includeClosed);
-      if (res.data) {
-        setCrops(safeArray(res.data));
+      const [cropsRes, visitsRes] = await Promise.allSettled([
+        cropService.getCrops(includeClosed),
+        cropService.getVisits(),
+      ]);
+      if (cropsRes.status === 'fulfilled' && cropsRes.value.data) {
+        setCrops(safeArray(cropsRes.value.data));
+      } else if (cropsRes.status === 'rejected') {
+        throw cropsRes.reason;
+      }
+      if (visitsRes.status === 'fulfilled' && visitsRes.value.data) {
+        setVisits(safeArray(visitsRes.value.data));
       }
     } catch (err: unknown) {
       setError(parseApiError(err) || 'Failed to load crop records. Please try again.');
@@ -175,43 +215,105 @@ export default function CropsPage() {
     fetchCrops();
   }, [fetchCrops]);
 
-  const activeCropAcres = useMemo(
-    () => crops.filter((c) => !c.is_deleted).reduce((sum, c) => sum + (Number(c.acres) || 0), 0),
-    [crops]
-  );
+  const visitsByCropId = useMemo(() => {
+    const map = new Map<string, VisitOut[]>();
+    visits.forEach((v) => {
+      const list = map.get(v.crop_id) || [];
+      list.push(v);
+      map.set(v.crop_id, list);
+    });
+    return map;
+  }, [visits]);
+
   const farmRegisteredAcres = Number(profile?.acres_of_land || 0);
+  const cultivatedAcres = useMemo(() => calculateCultivatedAcres(crops), [crops]);
+  const harvestedAcres = useMemo(() => calculateHarvestedAcres(crops), [crops]);
+  const availableAcres = useMemo(
+    () => calculateAvailableAcres(farmRegisteredAcres, crops),
+    [farmRegisteredAcres, crops]
+  );
   const utilizationPct =
-    farmRegisteredAcres > 0 ? Math.min(100, Math.round((activeCropAcres / farmRegisteredAcres) * 100)) : 0;
+    farmRegisteredAcres > 0 ? Math.min(100, Math.round((cultivatedAcres / farmRegisteredAcres) * 100)) : 0;
+
+  const openEditLandModal = () => {
+    setLandError(null);
+    setLandInput(farmRegisteredAcres > 0 ? formatAcres(farmRegisteredAcres) : '');
+    setIsEditLandOpen(true);
+  };
+
+  const handleSaveTotalLand = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const validationErr = validateTotalLandUpdate(landInput, crops, locale);
+    if (validationErr) {
+      setLandError(validationErr);
+      return;
+    }
+    setLandError(null);
+    setSavingLand(true);
+    try {
+      await farmerService.updateProfile({ acres_of_land: Number(landInput) });
+      await refreshProfile();
+      invalidateDashboard();
+      showToast({
+        title: t('editLandholdingTitle'),
+        message: 'Landholding acreage updated.',
+        variant: 'success',
+      });
+      setIsEditLandOpen(false);
+    } catch (err: unknown) {
+      setLandError(parseApiError(err));
+    } finally {
+      setSavingLand(false);
+    }
+  };
 
   const handleRegisterCrop = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
     setError(null);
 
-    const trimmedType = newCrop.crop_type.trim();
-    const numericAcres = Number(newCrop.acres);
-    if (trimmedType.length < 2) {
+    let resolvedCropType = newCrop.crop_type.trim();
+    if (resolvedCropType === 'Other') {
+      const customErr = validateCustomCropNameMessage(customCropType);
+      if (customErr) {
+        setFormError(customErr);
+        return;
+      }
+      resolvedCropType = customCropType.trim();
+    } else if (resolvedCropType.length < 2) {
       setFormError('Crop type must be at least 2 characters.');
       return;
     }
-    if (!Number.isFinite(numericAcres) || numericAcres <= 0 || numericAcres > 10000) {
-      setFormError('Cultivated area must be between 0.1 and 10,000 acres.');
+
+    const acreageErr = validateCropAcreage(newCrop.acres, farmRegisteredAcres, crops, locale);
+    if (acreageErr) {
+      setFormError(acreageErr);
       return;
     }
-    if (!newCrop.sowing_date) {
-      setFormError('Sowing date is required.');
+
+    const sowingErr = validateSowingDateMessage(newCrop.sowing_date);
+    if (sowingErr) {
+      setFormError(sowingErr);
       return;
     }
+
     if (newCrop.harvest_date && newCrop.harvest_date < newCrop.sowing_date) {
       setFormError('Expected harvest date cannot be earlier than the sowing date.');
       return;
     }
 
+    const locErr = validateOptionalLocationMessage(newCrop.location || '', 'Plot location');
+    if (locErr) {
+      setFormError(locErr);
+      return;
+    }
+
+    const numericAcres = Number(newCrop.acres);
     setSubmitting(true);
     try {
       const payload: CropCreateIn = {
         crop_name: newCrop.crop_name?.trim() || undefined,
-        crop_type: trimmedType,
+        crop_type: resolvedCropType,
         acres: numericAcres,
         sowing_date: newCrop.sowing_date,
         harvest_date: newCrop.harvest_date || undefined,
@@ -223,11 +325,15 @@ export default function CropsPage() {
       const res = await cropService.createCrop(payload);
       if (res.data?.crop) {
         setCrops((prev) => [res.data.crop, ...prev]);
+        if (Array.isArray(res.data.visits) && res.data.visits.length > 0) {
+          setVisits((prev) => [...res.data.visits, ...prev]);
+        }
         const visitCount = res.data.visits?.length || 0;
         const msg = `Crop "${res.data.crop.crop_name || res.data.crop.crop_type}" registered (${visitCount} agronomy visits scheduled).`;
         setSuccessMsg(msg);
         showToast({ title: 'Crop Registered', message: msg, variant: 'success' });
         setIsRegisterOpen(false);
+        setCustomCropType('');
         setPage(1);
         setNewCrop({
           crop_name: '',
@@ -239,6 +345,8 @@ export default function CropsPage() {
           notes: '',
           location: '',
         });
+        invalidateDashboard();
+        invalidateCrops();
       }
     } catch (err: unknown) {
       setFormError(parseApiError(err));
@@ -306,38 +414,79 @@ export default function CropsPage() {
             leftIcon={<PlusCircle className="w-4 h-4" />}
             className="font-bold"
           >
-            {t('addCrop')}
+            {locale === 'en' ? 'Register Crop' : t('addCrop')}
           </Button>
         </div>
       </div>
 
-      {/* Land Utilization Strip (from Flutter CropsScreen) */}
-      <Card className="p-4 sm:p-5 bg-meadow/60 border-botanical-line flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="text-xs font-extrabold text-forest uppercase tracking-wider">
-            Registered Farm Acreage Coverage
+      {/* Registered Landholding Banner (matches crops_screen.dart dark forest banner + Edit Land) */}
+      <div className="rounded-3xl bg-gradient-to-br from-forest to-forest-soft text-white p-5 sm:p-6 shadow-md border border-canopy/30 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="text-xs font-extrabold text-canopy-light uppercase tracking-wider">
+              {t('registeredLandholding')}
+            </div>
+            <p className="text-xs text-meadow/80">
+              <strong className="font-mono text-white">{formatAcres(cultivatedAcres)} {t('acres')}</strong> active across{' '}
+              <strong className="font-mono text-white">{crops.filter((c) => !c.is_deleted).length}</strong> fields
+              {farmRegisteredAcres > 0 ? ` • ${formatAcres(availableAcres)} ${t('acres')} free` : ''}
+            </p>
           </div>
-          <p className="text-xs text-botanical-muted">
-            <strong className="font-mono text-forest">{activeCropAcres.toFixed(1)} acres</strong> planted across{' '}
-            <strong className="font-mono text-forest">{crops.filter((c) => !c.is_deleted).length}</strong> active fields
-            {farmRegisteredAcres > 0 ? ` (of ${farmRegisteredAcres.toFixed(1)} total holding acres)` : ''}.
-          </p>
+          <Button
+            variant="harvest"
+            size="sm"
+            onClick={openEditLandModal}
+            leftIcon={<Pencil className="w-3.5 h-3.5" />}
+          >
+            {t('editLand')}
+          </Button>
         </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-2xl bg-white/10 border border-white/10 p-3">
+            <span className="text-[11px] text-meadow/75 block">{t('totalLandLabel')}</span>
+            <span className="font-mono text-lg font-bold text-white">
+              {farmRegisteredAcres > 0 ? `${formatAcres(farmRegisteredAcres)} Ac` : 'Not Set'}
+            </span>
+          </div>
+          <div className="rounded-2xl bg-white/10 border border-white/10 p-3">
+            <span className="text-[11px] text-meadow/75 block">{t('cultivatedLandLabel')}</span>
+            <span className="font-mono text-lg font-bold text-amberwarm">
+              {formatAcres(cultivatedAcres)} Ac
+            </span>
+          </div>
+          <div className="rounded-2xl bg-white/10 border border-white/10 p-3">
+            <span className="text-[11px] text-meadow/75 block">{t('availableLandLabel')}</span>
+            <span className="font-mono text-lg font-bold text-canopy-light">
+              {farmRegisteredAcres > 0 ? `${formatAcres(availableAcres)} Ac` : '—'}
+            </span>
+          </div>
+        </div>
+
         {farmRegisteredAcres > 0 && (
-          <div className="w-full sm:w-56 space-y-1">
-            <div className="flex justify-between text-[11px] font-bold text-forest">
-              <span>Utilization</span>
+          <div className="space-y-1">
+            <div className="flex justify-between text-[11px] font-semibold text-meadow/80">
+              <span>{t('utilization') !== 'utilization' ? t('utilization') : 'Land Utilization'}</span>
               <span className="font-mono">{utilizationPct}%</span>
             </div>
-            <div className="w-full h-2 bg-white rounded-full overflow-hidden border border-botanical-line">
+            <div className="w-full h-2 bg-white/15 rounded-full overflow-hidden">
               <div
-                className="h-full bg-canopy rounded-full transition-all"
+                className="h-full bg-amberwarm rounded-full transition-all"
                 style={{ width: `${utilizationPct}%` }}
               />
             </div>
           </div>
         )}
-      </Card>
+
+        {harvestedAcres > 0 && (
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-canopy/30 border border-canopy-light/30 text-xs text-meadow">
+            <CheckCircle2 className="w-3.5 h-3.5 text-canopy-light shrink-0" />
+            <span>
+              <strong>{formatAcres(harvestedAcres)} Ac</strong> harvested/completed — free for new crop cycles
+            </span>
+          </div>
+        )}
+      </div>
 
       {error && <Alert variant="error" onDismiss={() => setError(null)}>{error}</Alert>}
       {successMsg && <Alert variant="success" onDismiss={() => setSuccessMsg(null)}>{successMsg}</Alert>}
@@ -447,7 +596,10 @@ export default function CropsPage() {
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {pagedCrops.map((crop) => (
+            {pagedCrops.map((crop) => {
+              const stageIdx = getStageIndex(crop.status);
+              const cropVisits = visitsByCropId.get(crop.id) || [];
+              return (
               <Card key={crop.id} className="flex flex-col justify-between p-6">
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-2">
@@ -460,10 +612,10 @@ export default function CropsPage() {
                       />
                       <div className="min-w-0">
                         <h3 className="text-base font-extrabold text-forest truncate">
-                          {crop.crop_name || `${crop.crop_type} Field`}
+                          {crop.crop_name || `${tCrop(crop.crop_type)} Field`}
                         </h3>
                         <p className="text-xs font-bold text-canopy uppercase tracking-wide">
-                          {crop.crop_type} • {crop.lifecycle_status || 'growing'}
+                          {tCrop(crop.crop_type)} • {tStatus(crop.lifecycle_status || 'growing')}
                         </p>
                       </div>
                     </div>
@@ -479,8 +631,40 @@ export default function CropsPage() {
                       }
                       size="sm"
                     >
-                      {crop.status}
+                      {tStatus(crop.status)}
                     </Badge>
+                  </div>
+
+                  {/* 4-Stage Visual Growth Stepper (matches crops_screen.dart) */}
+                  <div className="py-2 px-2 rounded-xl bg-canvas border border-botanical-line">
+                    <div className="grid grid-cols-4 gap-1 items-center">
+                      {CROP_STAGE_ORDER.map((stg, idx) => {
+                        const completed = idx <= stageIdx;
+                        const isCurrent = idx === stageIdx;
+                        return (
+                          <div key={stg} className="flex flex-col items-center text-center gap-1">
+                            <div className="flex items-center w-full">
+                              <div className={`h-0.5 flex-1 ${idx === 0 ? 'bg-transparent' : completed ? 'bg-canopy' : 'bg-botanical-line'}`} />
+                              <div
+                                className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                                  isCurrent
+                                    ? 'bg-forest text-white ring-4 ring-canopy/25'
+                                    : completed
+                                    ? 'bg-canopy text-white'
+                                    : 'bg-white border-2 border-botanical-line'
+                                }`}
+                              >
+                                {completed && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                              </div>
+                              <div className={`h-0.5 flex-1 ${idx === 3 ? 'bg-transparent' : idx < stageIdx ? 'bg-canopy' : 'bg-botanical-line'}`} />
+                            </div>
+                            <span className={`text-[10px] font-bold leading-tight ${isCurrent ? 'text-forest' : completed ? 'text-canopy-deep' : 'text-botanical-faint'}`}>
+                              {stg}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div className="space-y-2 py-3 border-y border-botanical-line text-xs text-botanical-muted">
@@ -490,12 +674,21 @@ export default function CropsPage() {
                     </div>
                     <div className="flex items-center justify-between">
                       <span>Sowing Date</span>
-                      <span className="font-mono font-semibold text-forest">{formatDate(crop.sowing_date)}</span>
+                      <span className="font-mono font-semibold text-forest">{formatDate(crop.sowing_date, locale)}</span>
                     </div>
                     {crop.harvest_date && (
                       <div className="flex items-center justify-between">
                         <span>Target Harvest</span>
-                        <span className="font-mono font-semibold text-forest">{formatDate(crop.harvest_date)}</span>
+                        <span className="font-mono font-semibold text-forest">{formatDate(crop.harvest_date, locale)}</span>
+                      </div>
+                    )}
+                    {crop.location && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span>Location</span>
+                        <span className="font-semibold text-forest truncate flex items-center gap-1">
+                          <MapPin className="w-3 h-3 text-canopy shrink-0" />
+                          {crop.location}
+                        </span>
                       </div>
                     )}
                     {crop.stage_progress_percent !== undefined && (
@@ -513,6 +706,26 @@ export default function CropsPage() {
                       </div>
                     )}
                   </div>
+
+                  {/* Inline Scheduled Farm Visits Preview (matches crops_screen.dart) */}
+                  {cropVisits.length > 0 && (
+                    <div className="p-2.5 rounded-xl bg-meadow/50 border border-canopy/20 space-y-1.5">
+                      <div className="text-[11px] font-bold text-forest flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-canopy" />
+                        {t('farmVisits')} ({cropVisits.length})
+                      </div>
+                      {cropVisits.slice(0, 2).map((v) => (
+                        <div key={v.id} className="flex items-center justify-between text-[11px] text-botanical-ink">
+                          <span className="truncate">
+                            Month {v.visit_month}: {formatDate(v.visit_date || v.scheduled_date, locale)}
+                          </span>
+                          <Badge variant={v.status === 'completed' ? 'success' : 'neutral'} size="sm">
+                            {tStatus(v.status)}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {crop.notes && (
                     <p className="text-xs text-botanical-muted italic line-clamp-2">
@@ -579,7 +792,8 @@ export default function CropsPage() {
                   </div>
                 </div>
               </Card>
-            ))}
+              );
+            })}
           </div>
 
           <div className="bg-white rounded-2xl border border-botanical-line overflow-hidden shadow-xs">
@@ -614,11 +828,39 @@ export default function CropsPage() {
             </Alert>
           )}
 
-          <div className="p-3 rounded-xl bg-meadow/60 border border-canopy/25 text-xs text-forest flex items-start gap-2">
-            <CheckCircle2 className="w-4 h-4 text-canopy shrink-0 mt-0.5" aria-hidden="true" />
-            <span>
-              <strong>Audit-Safe Tracking:</strong> Acreage and sowing date anchor your scheduled agronomy visits; you can update growth stage, harvest readiness date, and notes anytime.
-            </span>
+          {/* Land Summary inside Add Crop Modal (matches crops_screen.dart) */}
+          <div className="p-3.5 rounded-2xl bg-canvas border border-botanical-line space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold text-forest">
+              <span>{t('registeredLandholding')}</span>
+              {farmRegisteredAcres > 0 && availableAcres <= 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsRegisterOpen(false);
+                    openEditLandModal();
+                  }}
+                  className="text-canopy underline"
+                >
+                  {t('editLand')}
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-center text-xs">
+              <div className="p-2 rounded-xl bg-white border border-botanical-line">
+                <span className="text-[10px] text-botanical-muted block">{t('totalLandLabel')}</span>
+                <span className="font-mono font-bold text-forest">{formatAcres(farmRegisteredAcres)} Ac</span>
+              </div>
+              <div className="p-2 rounded-xl bg-white border border-botanical-line">
+                <span className="text-[10px] text-botanical-muted block">{t('cultivatedLandLabel')}</span>
+                <span className="font-mono font-bold text-harvest-700">{formatAcres(cultivatedAcres)} Ac</span>
+              </div>
+              <div className="p-2 rounded-xl bg-white border border-botanical-line">
+                <span className="text-[10px] text-botanical-muted block">{t('availableLandLabel')}</span>
+                <span className={`font-mono font-bold ${availableAcres > 0 ? 'text-canopy-deep' : 'text-clay-alert'}`}>
+                  {farmRegisteredAcres > 0 ? `${formatAcres(availableAcres)} Ac` : 'Open'}
+                </span>
+              </div>
+            </div>
           </div>
 
           <Input
@@ -641,10 +883,12 @@ export default function CropsPage() {
               <option value="Maize">Maize (Corn)</option>
               <option value="Groundnut">Groundnut (Peanut)</option>
               <option value="Wheat">Wheat</option>
-              <option value="Sugarcane">Sugarcane</option>
               <option value="Pulses">Pulses / Dal</option>
+              <option value="Sugarcane">Sugarcane</option>
               <option value="Soybean">Soybean</option>
               <option value="Chilli">Chilli / Pepper</option>
+              <option value="Turmeric">Turmeric</option>
+              <option value="Other">Other</option>
             </Select>
 
             <Input
@@ -658,6 +902,17 @@ export default function CropsPage() {
               onChange={(e) => setNewCrop({ ...newCrop, acres: e.target.value })}
             />
           </div>
+
+          {newCrop.crop_type === 'Other' && (
+            <Input
+              label={t('customCropNameLabel')}
+              placeholder="e.g. Sunflower, Sesame..."
+              required
+              maxLength={60}
+              value={customCropType}
+              onChange={(e) => setCustomCropType(e.target.value)}
+            />
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
@@ -834,6 +1089,45 @@ export default function CropsPage() {
           </form>
         </Modal>
       )}
+      {/* Update Total Landholding Modal (matches crops_screen.dart _EditLandSheet) */}
+      <Modal
+        isOpen={isEditLandOpen}
+        onClose={() => setIsEditLandOpen(false)}
+        title={t('editLandholdingTitle')}
+        description={`Currently planted active crops require at least ${formatAcres(cultivatedAcres)} acres.`}
+        maxWidth="sm"
+      >
+        <form onSubmit={handleSaveTotalLand} className="space-y-4">
+          {landError && (
+            <Alert variant="error" onDismiss={() => setLandError(null)}>
+              {landError}
+            </Alert>
+          )}
+          <div className="p-3 rounded-xl bg-canvas border border-botanical-line text-xs flex justify-between">
+            <span className="text-botanical-muted">Active Cultivated Land</span>
+            <strong className="font-mono text-forest">{formatAcres(cultivatedAcres)} Acres</strong>
+          </div>
+          <Input
+            label={t('landAreaLabel')}
+            type="number"
+            step="0.1"
+            min="0.1"
+            max="10000"
+            required
+            value={landInput}
+            onChange={(e) => setLandInput(e.target.value)}
+            placeholder="e.g. 5.5"
+          />
+          <div className="flex justify-end gap-2.5 pt-2 border-t border-botanical-line">
+            <Button type="button" variant="outline" size="sm" onClick={() => setIsEditLandOpen(false)}>
+              {t('cancel')}
+            </Button>
+            <Button type="submit" variant="primary" size="sm" isLoading={savingLand}>
+              {t('save')}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

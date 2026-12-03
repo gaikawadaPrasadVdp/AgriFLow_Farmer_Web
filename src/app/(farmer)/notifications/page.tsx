@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useLocale, useNotifications, useToast } from '@/context';
 import { notificationService } from '@/services';
 import { NotificationOut } from '@/types';
@@ -17,7 +18,19 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
+function resolveNotificationRoute(refType?: string | null): string | null {
+  const key = (refType || '').toLowerCase();
+  if (key.includes('seed')) return '/seed-store?tab=purchases';
+  if (key.includes('crop') || key.includes('visit') || key.includes('inspection')) return '/crops';
+  if (key.includes('grain') || key.includes('offer')) return '/grain-sales';
+  if (key.includes('booking') || key.includes('warehouse') || key.includes('slot')) return '/warehouses?tab=bookings';
+  if (key.includes('bank') || key.includes('profile') || key.includes('doc')) return '/profile';
+  if (key.includes('transaction') || key.includes('payment')) return '/transactions';
+  return null;
+}
+
 export default function FarmerNotificationsPage() {
+  const router = useRouter();
   const { t, locale } = useLocale();
   const { unreadCount, refreshCount } = useNotifications();
   const { showToast } = useToast();
@@ -45,7 +58,7 @@ export default function FarmerNotificationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, filter]);
+  }, [page, pageSize, filter, t]);
 
   useEffect(() => {
     fetchNotifications();
@@ -101,16 +114,26 @@ export default function FarmerNotificationsPage() {
     }
   };
 
+  const handleOpenNotification = async (notif: NotificationOut) => {
+    if (!notif.is_read) {
+      await handleMarkRead(notif.id);
+    }
+    const target = resolveNotificationRoute(notif.reference_type);
+    if (target) {
+      router.push(target);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-            <Bell className="w-7 h-7 text-brand-600" />
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-forest tracking-tight flex items-center gap-2.5">
+            <Bell className="w-7 h-7 text-canopy" />
             {t('notificationsTitle')}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500">
+          <p className="text-xs sm:text-sm text-botanical-muted">
             {t('notificationsSubtitle')}
           </p>
         </div>
@@ -131,9 +154,9 @@ export default function FarmerNotificationsPage() {
               variant="secondary"
               size="sm"
               onClick={handleMarkAllRead}
-              leftIcon={<CheckCheck className="w-4 h-4 text-brand-600" />}
+              leftIcon={<CheckCheck className="w-4 h-4 text-canopy" />}
             >
-              {t('markAllRead')}
+              {locale === 'en' ? 'Mark All as Read' : t('markAllRead')}
             </Button>
           )}
         </div>
@@ -171,7 +194,7 @@ export default function FarmerNotificationsPage() {
       {showSkeleton ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="p-5 rounded-2xl bg-white border border-slate-200 space-y-2">
+            <div key={i} className="p-5 rounded-2xl bg-white border border-botanical-line space-y-2">
               <Skeleton className="h-5 w-1/3" />
               <Skeleton className="h-4 w-2/3" />
             </div>
@@ -179,9 +202,9 @@ export default function FarmerNotificationsPage() {
         </div>
       ) : filteredNotifications.length === 0 ? (
         <Card className="p-12 text-center space-y-3">
-          <Bell className="w-12 h-12 text-slate-300 mx-auto" />
-          <h3 className="font-bold text-slate-800">{t('noNotificationsTitle')}</h3>
-          <p className="text-xs text-slate-500">
+          <Bell className="w-12 h-12 text-botanical-faint mx-auto" />
+          <h3 className="font-bold text-forest">{t('noNotificationsTitle')}</h3>
+          <p className="text-xs text-botanical-muted">
             {t('noNotificationsDesc')}
           </p>
         </Card>
@@ -191,23 +214,24 @@ export default function FarmerNotificationsPage() {
             {filteredNotifications.map((notif) => (
               <div
                 key={notif.id}
-                className={`p-5 rounded-2xl border transition-all flex items-start justify-between gap-4 ${
+                onClick={() => handleOpenNotification(notif)}
+                className={`p-5 rounded-2xl border transition-all flex items-start justify-between gap-4 cursor-pointer ${
                   notif.is_read
-                    ? 'bg-white border-slate-200'
-                    : 'bg-brand-50/40 border-brand-200/80 shadow-xs'
+                    ? 'bg-white border-botanical-line hover:bg-canvas/50'
+                    : 'bg-meadow/60 border-canopy/30 shadow-xs hover:bg-meadow'
                 }`}
               >
                 <div className="flex items-start gap-3.5">
                   <div className="mt-0.5">{getIcon(notif.type)}</div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <h4 className="text-sm font-bold text-slate-900">{notif.title}</h4>
+                      <h4 className="text-sm font-bold text-forest">{notif.title}</h4>
                       {!notif.is_read && (
-                        <span className="w-2 h-2 rounded-full bg-brand-600 animate-pulse" />
+                        <span className="w-2 h-2 rounded-full bg-canopy animate-pulse" />
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">{notif.message}</p>
-                    <span className="text-[11px] text-slate-400 block pt-1">
+                    <p className="text-xs text-botanical-ink/90 leading-relaxed">{notif.message}</p>
+                    <span className="text-[11px] text-botanical-muted block pt-1">
                       {formatDateTime(notif.created_at, locale)}
                     </span>
                   </div>
@@ -217,8 +241,11 @@ export default function FarmerNotificationsPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => handleMarkRead(notif.id)}
-                    className="text-xs text-brand-700 hover:text-brand-900"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleMarkRead(notif.id);
+                    }}
+                    className="text-xs text-canopy-deep hover:text-forest"
                   >
                     {t('markRead')}
                   </Button>
@@ -227,7 +254,7 @@ export default function FarmerNotificationsPage() {
             ))}
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div className="bg-white rounded-2xl border border-botanical-line overflow-hidden shadow-xs">
             <PaginationBar
               page={page}
               pageSize={pageSize}
