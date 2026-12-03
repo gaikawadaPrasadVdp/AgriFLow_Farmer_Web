@@ -184,7 +184,7 @@ export default function FarmerRegisterPage() {
           )}
 
           {step === 1 && (
-            <form onSubmit={handleSendOtp} className="space-y-4">
+            <form onSubmit={handleSendOtp} noValidate className="space-y-4">
               <Input
                 label="Farmer Full Name"
                 placeholder="e.g. Ramesh Reddy"

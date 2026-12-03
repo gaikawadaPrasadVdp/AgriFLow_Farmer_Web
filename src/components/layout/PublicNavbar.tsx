@@ -45,7 +45,7 @@ export function PublicNavbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
           {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-3 group">
+          <Link href="/" className="flex items-center gap-3 group shrink-0">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-brand-700 via-brand-600 to-harvest-500 flex items-center justify-center text-white shadow-md shadow-brand-600/20 group-hover:scale-105 transition-transform duration-200">
               <Sprout className="w-6 h-6" />
             </div>
@@ -74,7 +74,7 @@ export function PublicNavbar() {
                   href={link.href}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'px-3.5 py-2 rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy',
+                    'px-2.5 py-2 rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy',
                     isActive
                       ? 'bg-meadow text-forest font-bold'
                       : 'text-botanical-muted hover:text-forest hover:bg-canvas'
@@ -88,7 +88,7 @@ export function PublicNavbar() {
           </nav>
 
           {/* Desktop Auth CTAs + Language Switcher */}
-          <div className="hidden lg:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleTheme}

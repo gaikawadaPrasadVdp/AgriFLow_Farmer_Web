@@ -1,9 +1,15 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
-const RAW_API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || 'http://127.0.0.1:8000/api/v1';
+const RAW_API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  'http://127.0.0.1:8000/api/v1'
+).replace(/\/+$/, '');
 
-export const API_BASE_URL = RAW_API_BASE_URL.replace(/\/+$/, '');
+export const API_BASE_URL =
+  RAW_API_BASE_URL.endsWith('/api/v1') || RAW_API_BASE_URL === '/api/v1'
+    ? RAW_API_BASE_URL
+    : `${RAW_API_BASE_URL}/api/v1`;
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,

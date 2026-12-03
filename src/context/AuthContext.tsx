@@ -11,6 +11,7 @@ import {
   authService,
   farmerService,
   clearStoredAuth,
+  getCsrfToken,
 } from '@/services';
 
 interface AuthContextType {
@@ -32,11 +33,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<FarmerProfileOut | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Initialize session: check for active session via backend
+  // Initialize session: check for active session via backend only when session cookie indicator is present
   const initAuth = useCallback(async () => {
     setIsLoading(true);
     try {
-      // Verify if user is authenticated via backend (no token needed, cookie handles it)
+      if (typeof document !== 'undefined' && !getCsrfToken()) {
+        setUser(null);
+        setProfile(null);
+        return;
+      }
+      // Verify if user is authenticated via backend (HttpOnly cookie handles it)
       try {
         const res = await farmerService.getProfile();
         if (res.data) {
