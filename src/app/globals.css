@@ -4,6 +4,9 @@
 
 @layer base {
   :root {
+    --font-fraunces: 'Fraunces', Georgia, serif;
+    --font-manrope: 'Manrope', system-ui, -apple-system, sans-serif;
+    --font-jetbrains: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     --background: #F3F6EC;
     --foreground: #1C2A21;
     --surface: #FFFFFF;
