@@ -7,9 +7,11 @@ import { authService } from '@/services';
 import { Card, Input, Button, Alert } from '@/components/ui';
 import { Sprout, Phone, Lock, KeyRound, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { normalizeIndianPhone, parseApiError } from '@/lib/utils';
+import { useLocale } from '@/context/LocaleContext';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
+  const { t } = useLocale();
 
   const [step, setStep] = useState<1 | 2>(1);
   const [phone, setPhone] = useState('');

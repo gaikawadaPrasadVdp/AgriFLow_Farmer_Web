@@ -14,6 +14,7 @@ import {
 import { MarketRateHistoryPoint } from '@/types';
 import { formatDate, formatCurrency } from '@/lib/utils';
 import { TrendingUp } from 'lucide-react';
+import { useLocale } from '@/context/LocaleContext';
 
 export interface MarketRateChartProps {
   history: MarketRateHistoryPoint[];
@@ -33,6 +34,7 @@ interface ChartDatum {
  * computed strictly from actual DB observations when >= 3 points exist.
  */
 export function MarketRateChart({ history, cropType, loading = false }: MarketRateChartProps) {
+  const { t, tCrop, locale } = useLocale();
   const chartData = useMemo<ChartDatum[]>(() => {
     if (!history || history.length === 0) return [];
     const sorted = [...history].sort((a, b) =>
@@ -40,7 +42,7 @@ export function MarketRateChart({ history, cropType, loading = false }: MarketRa
     );
     const n = sorted.length;
     const basePoints: ChartDatum[] = sorted.map((pt) => ({
-      dateLabel: formatDate(pt.effective_date),
+      dateLabel: formatDate(pt.effective_date, locale),
       rawDate: pt.effective_date,
       pricePerKg: Number(pt.price_per_kg) || 0,
     }));
@@ -68,12 +70,12 @@ export function MarketRateChart({ history, cropType, loading = false }: MarketRa
       ...p,
       trendForecast: Number((intercept + slope * i).toFixed(2)),
     }));
-  }, [history]);
+  }, [history, locale]);
 
   if (loading) {
     return (
       <div className="h-64 rounded-2xl bg-canvas/60 border border-botanical-line flex items-center justify-center text-xs text-botanical-muted">
-        Loading market price history…
+        {t('loading')}
       </div>
     );
   }
@@ -83,10 +85,7 @@ export function MarketRateChart({ history, cropType, loading = false }: MarketRa
       <div className="h-56 rounded-2xl bg-canvas/60 border border-botanical-line flex flex-col items-center justify-center gap-2 text-center px-4">
         <TrendingUp className="w-8 h-8 text-botanical-faint" aria-hidden="true" />
         <p className="text-sm font-semibold text-forest">
-          No Historical Rate Observations Yet{cropType ? ` for ${cropType}` : ''}
-        </p>
-        <p className="text-xs text-botanical-muted max-w-md">
-          Historical price trend charts appear automatically as market rates are published over multiple effective dates.
+          {t('noMandiData')}{cropType ? ` (${tCrop(cropType)})` : ''}
         </p>
       </div>
     );
@@ -98,13 +97,13 @@ export function MarketRateChart({ history, cropType, loading = false }: MarketRa
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-botanical-muted">
         <span>
-          Showing <strong className="text-forest">{chartData.length}</strong> recorded price points
-          {cropType ? ` for ${cropType}` : ''}
+          <strong className="text-forest">{chartData.length}</strong>
+          {cropType ? ` • ${tCrop(cropType)}` : ''}
         </span>
         {hasTrend && (
           <span className="inline-flex items-center gap-2 text-[11px]">
-            <span className="inline-block w-3 h-0.5 bg-canopy" /> Observed ₹/kg
-            <span className="inline-block w-3 h-0.5 bg-amberwarm ml-2" /> Linear Trend
+            <span className="inline-block w-3 h-0.5 bg-canopy" /> {t('mandiPricePerKg')}
+            <span className="inline-block w-3 h-0.5 bg-amberwarm ml-2" /> {t('mandiChartTitle')}
           </span>
         )}
       </div>
@@ -133,8 +132,8 @@ export function MarketRateChart({ history, cropType, loading = false }: MarketRa
             />
             <RechartsTooltip
               formatter={(value: unknown, name: unknown) => [
-                formatCurrency(Number(value)),
-                name === 'trendForecast' ? 'Trend Line' : 'Mandi Rate / kg',
+                formatCurrency(Number(value), locale),
+                name === 'trendForecast' ? t('mandiChartTitle') : t('mandiPricePerKg'),
               ]}
               contentStyle={{
                 borderRadius: '12px',

@@ -1,7 +1,91 @@
 import { jsPDF } from 'jspdf';
 import { SeedPublic } from '@/types';
+import {
+  getIntlLocale,
+  translateCrop,
+  translateGrade,
+  translateKey,
+  translateStatus,
+  type LocaleCode,
+} from '@/locales';
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function openUnicodeReceiptPdf(
+  locale: LocaleCode,
+  title: string,
+  subtitle: string,
+  metaRows: Array<[string, string]>,
+  detailRows: Array<[string, string]>,
+  totalLabel: string,
+  totalValue: string,
+  filename: string
+) {
+  if (typeof window === 'undefined') return;
+  const brand = translateKey(locale, 'brandName');
+  const html = `<!doctype html>
+<html lang="${locale}">
+<head>
+<meta charset="utf-8" />
+<title>${escapeHtml(filename)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+Telugu:wght@400;700&family=Inter:wght@400;600;700&display=swap" />
+<style>
+  body { font-family: 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Inter', sans-serif; color: #1c2a21; margin: 0; padding: 32px; background: #fff; }
+  .header { background: #15302a; color: #fff; padding: 20px 24px; border-bottom: 4px solid #e39a3b; border-radius: 10px 10px 0 0; }
+  .header h1 { margin: 0; font-size: 22px; }
+  .header p { margin: 4px 0 0; font-size: 13px; opacity: .9; }
+  .card { border: 1px solid #e1e8d8; border-top: none; padding: 24px; border-radius: 0 0 10px 10px; }
+  .section { background: #f3f6ec; border: 1px solid #e1e8d8; border-radius: 8px; padding: 16px; margin-top: 16px; }
+  .row { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px dashed #dce5d1; font-size: 13px; }
+  .row:last-child { border-bottom: none; }
+  .label { color: #657268; font-weight: 600; }
+  .value { font-weight: 700; text-align: right; }
+  .total { background: #e9f0dd; border-radius: 8px; padding: 14px 18px; margin-top: 16px; display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; color: #15302a; }
+  @media print { body { padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>${escapeHtml(brand)}</h1>
+    <p>${escapeHtml(subtitle)}</p>
+  </div>
+  <div class="card">
+    <h2 style="margin:0 0 12px;font-size:17px;color:#15302a;">${escapeHtml(title)}</h2>
+    ${metaRows.map(([k, v]) => `<div class="row"><span class="label">${escapeHtml(k)}</span><span class="value">${escapeHtml(v)}</span></div>`).join('')}
+    <div class="section">
+      ${detailRows.map(([k, v]) => `<div class="row"><span class="label">${escapeHtml(k)}</span><span class="value">${escapeHtml(v)}</span></div>`).join('')}
+    </div>
+    <div class="total"><span>${escapeHtml(totalLabel)}</span><span>${escapeHtml(totalValue)}</span></div>
+  </div>
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 300); };</script>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=840,height=900');
+  if (win) {
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  } else {
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${filename}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+}
 
 export interface SeedInvoiceInput {
+  locale?: LocaleCode;
   id?: string;
   order_id?: string;
   invoice_number?: string | null;
@@ -23,6 +107,7 @@ export interface SeedInvoiceInput {
 }
 
 export interface TransactionReceiptInput {
+  locale?: LocaleCode;
   id: string;
   reference_type: string;
   amount: number;
@@ -38,6 +123,7 @@ export interface TransactionReceiptInput {
 }
 
 export interface GrainOfferReceiptInput {
+  locale?: LocaleCode;
   id: string;
   crop_type: string;
   grade: string;
@@ -55,7 +141,7 @@ export interface GrainOfferReceiptInput {
 }
 
 export function downloadSeedInvoicePdf(order: SeedInvoiceInput) {
-  const doc = new jsPDF();
+  const locale: LocaleCode = order.locale || 'en';
   const invoiceNum =
     order.invoice_number || `INV-${(order.order_id || order.id || '00000000').slice(0, 8)}`;
   const seedName = order.seed_name || order.seed?.name || 'Certified Seed';
@@ -69,8 +155,38 @@ export function downloadSeedInvoicePdf(order: SeedInvoiceInput) {
   const statusLabel =
     order.payment_status_label || order.payment_status || 'Pending at Warehouse';
   const dateStr = order.created_at
-    ? new Date(order.created_at).toLocaleString('en-IN')
-    : new Date().toLocaleString('en-IN');
+    ? new Date(order.created_at).toLocaleString(getIntlLocale(locale))
+    : new Date().toLocaleString(getIntlLocale(locale));
+
+  if (locale !== 'en') {
+    const farmerLine = [order.farmerName, order.farmerCode ? `[${order.farmerCode}]` : '', order.farmerPhone ? `(+91 ${order.farmerPhone})` : '']
+      .filter(Boolean)
+      .join(' ');
+    openUnicodeReceiptPdf(
+      locale,
+      translateKey(locale, 'orderConfirmed'),
+      translateKey(locale, 'brandSub'),
+      [
+        [translateKey(locale, 'invoiceCol'), invoiceNum],
+        [translateKey(locale, 'dateCol'), dateStr],
+        [translateKey(locale, 'paymentCol'), translateStatus(locale, order.payment_status || statusLabel)],
+        ...(farmerLine ? [[translateKey(locale, 'fullNameLabel'), farmerLine] as [string, string]] : []),
+      ],
+      [
+        [translateKey(locale, 'seedVarietyCol'), `${seedName} (${variety})`],
+        [translateKey(locale, 'seedQualityGrade'), translateGrade(locale, grade)],
+        [translateKey(locale, 'quantityCol'), `${qty} ${translateKey(locale, 'kg')} @ ₹${pricePerKg.toFixed(2)}${translateKey(locale, 'perKg')}`],
+        [translateKey(locale, 'pickupWarehouse'), warehouseName],
+        ...(order.pickup_date ? [[translateKey(locale, 'preferredPickupDate'), order.pickup_date] as [string, string]] : []),
+      ],
+      translateKey(locale, 'totalPayable'),
+      `₹${total.toFixed(2)}`,
+      invoiceNum
+    );
+    return;
+  }
+
+  const doc = new jsPDF();
 
   // Header band
   doc.setFillColor(21, 48, 42); // #15302A forest
@@ -140,13 +256,41 @@ export function downloadSeedInvoicePdf(order: SeedInvoiceInput) {
 }
 
 export function downloadTransactionReceiptPdf(txn: TransactionReceiptInput) {
-  const doc = new jsPDF();
+  const locale: LocaleCode = txn.locale || 'en';
   const receiptRef =
     txn.invoice_number || txn.transaction_id || `TXN-${txn.id.slice(0, 8).toUpperCase()}`;
   const isCredit = txn.direction === 'credit';
   const dateStr = txn.created_at
-    ? new Date(txn.created_at).toLocaleString('en-IN')
-    : new Date().toLocaleString('en-IN');
+    ? new Date(txn.created_at).toLocaleString(getIntlLocale(locale))
+    : new Date().toLocaleString(getIntlLocale(locale));
+
+  if (locale !== 'en') {
+    const farmerLine = [txn.farmerName, txn.farmerCode ? `[${txn.farmerCode}]` : '', txn.farmerPhone ? `(+91 ${txn.farmerPhone})` : '']
+      .filter(Boolean)
+      .join(' ');
+    openUnicodeReceiptPdf(
+      locale,
+      translateKey(locale, 'financialLedger'),
+      translateKey(locale, 'brandSub'),
+      [
+        [translateKey(locale, 'referenceCol'), receiptRef],
+        [translateKey(locale, 'dateCol'), dateStr],
+        [translateKey(locale, 'transactionTypeCol'), isCredit ? translateKey(locale, 'totalCredits') : translateKey(locale, 'totalDebits')],
+        [translateKey(locale, 'statusCol'), translateStatus(locale, txn.status)],
+        ...(farmerLine ? [[translateKey(locale, 'fullNameLabel'), farmerLine] as [string, string]] : []),
+      ],
+      [
+        [translateKey(locale, 'descriptionCol'), txn.description || txn.reference_type],
+        ...(txn.transaction_id ? [[translateKey(locale, 'referenceCol'), txn.transaction_id] as [string, string]] : []),
+      ],
+      translateKey(locale, 'amountCol'),
+      `₹${Number(txn.amount || 0).toFixed(2)}`,
+      `${receiptRef}-receipt`
+    );
+    return;
+  }
+
+  const doc = new jsPDF();
 
   doc.setFillColor(21, 48, 42);
   doc.rect(0, 0, 210, 34, 'F');
@@ -208,12 +352,40 @@ export function downloadTransactionReceiptPdf(txn: TransactionReceiptInput) {
 }
 
 export function downloadGrainOfferReceiptPdf(offer: GrainOfferReceiptInput) {
-  const doc = new jsPDF();
+  const locale: LocaleCode = offer.locale || 'en';
   const refCode = `GS-${offer.id.slice(0, 8).toUpperCase()}`;
   const rate = Number(offer.price_per_kg || offer.offered_price_per_kg || 0);
   const dateStr = offer.created_at
-    ? new Date(offer.created_at).toLocaleString('en-IN')
-    : new Date().toLocaleString('en-IN');
+    ? new Date(offer.created_at).toLocaleString(getIntlLocale(locale))
+    : new Date().toLocaleString(getIntlLocale(locale));
+
+  if (locale !== 'en') {
+    const farmerLine = [offer.farmerName, offer.farmerCode ? `[${offer.farmerCode}]` : '', offer.farmerPhone ? `(+91 ${offer.farmerPhone})` : '']
+      .filter(Boolean)
+      .join(' ');
+    openUnicodeReceiptPdf(
+      locale,
+      translateKey(locale, 'grainSalesTitle'),
+      translateKey(locale, 'brandSub'),
+      [
+        [translateKey(locale, 'referenceCol'), refCode],
+        [translateKey(locale, 'dateCol'), dateStr],
+        [translateKey(locale, 'statusCol'), translateStatus(locale, offer.status)],
+        ...(farmerLine ? [[translateKey(locale, 'fullNameLabel'), farmerLine] as [string, string]] : []),
+      ],
+      [
+        [translateKey(locale, 'cropTypeLabel'), `${translateCrop(locale, offer.crop_type)} (${translateGrade(locale, offer.grade)})`],
+        [translateKey(locale, 'quantityCol'), `${Number(offer.quantity_kg || 0)} ${translateKey(locale, 'kg')}`],
+        [translateKey(locale, 'approvedPriceCol'), `₹${rate.toFixed(2)}${translateKey(locale, 'perKg')}`],
+      ],
+      translateKey(locale, 'offeredTotalCol'),
+      `₹${Number(offer.total_amount || 0).toFixed(2)}`,
+      `${refCode}-settlement`
+    );
+    return;
+  }
+
+  const doc = new jsPDF();
 
   doc.setFillColor(21, 48, 42);
   doc.rect(0, 0, 210, 34, 'F');

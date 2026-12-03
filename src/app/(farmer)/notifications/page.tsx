@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNotifications, useToast } from '@/context';
+import { useLocale, useNotifications, useToast } from '@/context';
 import { notificationService } from '@/services';
 import { NotificationOut } from '@/types';
 import { Card, Button, Skeleton, Alert, PaginationBar } from '@/components/ui';
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 
 export default function FarmerNotificationsPage() {
+  const { t, locale } = useLocale();
   const { unreadCount, refreshCount } = useNotifications();
   const { showToast } = useToast();
   const [notifications, setNotifications] = useState<NotificationOut[]>([]);
@@ -40,7 +41,7 @@ export default function FarmerNotificationsPage() {
       setTotal(res.pagination?.total || 0);
       setTotalPages(res.pagination?.total_pages || 1);
     } catch (err: unknown) {
-      setError(parseApiError(err) || 'Unable to load notifications.');
+      setError(parseApiError(err) || t('unexpectedError'));
     } finally {
       setLoading(false);
     }
@@ -62,7 +63,7 @@ export default function FarmerNotificationsPage() {
         );
       }
       refreshCount();
-      showToast({ title: 'Marked Read', message: 'Notification marked as read.', variant: 'success' });
+      showToast({ title: t('markRead'), message: t('markRead'), variant: 'success' });
     } catch (err: unknown) {
       setError(parseApiError(err));
     }
@@ -79,7 +80,7 @@ export default function FarmerNotificationsPage() {
         setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
       }
       refreshCount();
-      showToast({ title: 'Alerts Cleared', message: 'All notifications marked as read.', variant: 'success' });
+      showToast({ title: t('markAllRead'), message: t('allMarkedReadSuccess'), variant: 'success' });
     } catch (err: unknown) {
       setError(parseApiError(err));
     }
@@ -107,10 +108,10 @@ export default function FarmerNotificationsPage() {
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
             <Bell className="w-7 h-7 text-brand-600" />
-            Notifications & Alerts Center
+            {t('notificationsTitle')}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500">
-            Updates regarding your seed orders, warehouse intake slots, crop inspections, and grain payouts.
+            {t('notificationsSubtitle')}
           </p>
         </div>
 
@@ -122,7 +123,7 @@ export default function FarmerNotificationsPage() {
             isLoading={loading}
             leftIcon={<RefreshCw className="w-4 h-4" />}
           >
-            Refresh
+            {t('refresh')}
           </Button>
 
           {unreadCount > 0 && (
@@ -132,7 +133,7 @@ export default function FarmerNotificationsPage() {
               onClick={handleMarkAllRead}
               leftIcon={<CheckCheck className="w-4 h-4 text-brand-600" />}
             >
-              Mark All as Read
+              {t('markAllRead')}
             </Button>
           )}
         </div>
@@ -151,7 +152,7 @@ export default function FarmerNotificationsPage() {
               : 'bg-white text-botanical-muted border border-botanical-line hover:bg-meadow'
           }`}
         >
-          All{filter === 'all' ? ` (${total})` : ''}
+          {t('all')}{filter === 'all' ? ` (${total})` : ''}
         </button>
         <button
           type="button"
@@ -162,7 +163,7 @@ export default function FarmerNotificationsPage() {
               : 'bg-white text-botanical-muted border border-botanical-line hover:bg-meadow'
           }`}
         >
-          Unread ({unreadCount})
+          {t('unreadOnly')} ({unreadCount})
         </button>
       </div>
 
@@ -179,11 +180,9 @@ export default function FarmerNotificationsPage() {
       ) : filteredNotifications.length === 0 ? (
         <Card className="p-12 text-center space-y-3">
           <Bell className="w-12 h-12 text-slate-300 mx-auto" />
-          <h3 className="font-bold text-slate-800">No Notifications</h3>
+          <h3 className="font-bold text-slate-800">{t('noNotificationsTitle')}</h3>
           <p className="text-xs text-slate-500">
-            {filter === 'unread'
-              ? 'You have read all notifications on this page.'
-              : 'You have no alerts at this time.'}
+            {t('noNotificationsDesc')}
           </p>
         </Card>
       ) : (
@@ -209,7 +208,7 @@ export default function FarmerNotificationsPage() {
                     </div>
                     <p className="text-xs text-slate-600 leading-relaxed">{notif.message}</p>
                     <span className="text-[11px] text-slate-400 block pt-1">
-                      {formatDateTime(notif.created_at)}
+                      {formatDateTime(notif.created_at, locale)}
                     </span>
                   </div>
                 </div>
@@ -221,7 +220,7 @@ export default function FarmerNotificationsPage() {
                     onClick={() => handleMarkRead(notif.id)}
                     className="text-xs text-brand-700 hover:text-brand-900"
                   >
-                    Mark Read
+                    {t('markRead')}
                   </Button>
                 )}
               </div>

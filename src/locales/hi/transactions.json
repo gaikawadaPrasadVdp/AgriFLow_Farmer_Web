@@ -1,0 +1,20 @@
+{
+  "financialLedger": "वित्तीय खाता और भुगतान",
+  "transactionsSubtitle": "सभी बीज खरीद, अनाज बिक्री भुगतान, गोदाम शुल्क और डाउनलोड करने योग्य रसीदें देखें।",
+  "downloadReceipt": "रसीद PDF",
+  "totalCredits": "कुल जमा",
+  "totalDebits": "कुल खर्च",
+  "netBalance": "शुद्ध शेष",
+  "transactionTypeCol": "प्रकार",
+  "descriptionCol": "विवरण",
+  "amountCol": "राशि",
+  "dateCol": "तारीख",
+  "statusCol": "स्थिति",
+  "referenceCol": "संदर्भ",
+  "noTransactionsTitle": "कोई लेन-देन नहीं मिला",
+  "noTransactionsDesc": "आपके बीज भुगतान, अनाज बिक्री भुगतान और गोदाम निपटान यहाँ दिखाई देंगे।",
+  "type_seed_purchase": "बीज खरीद",
+  "type_grain_sale": "अनाज बिक्री भुगतान",
+  "type_storage_fee": "गोदाम शुल्क",
+  "type_refund": "रिफंड"
+}

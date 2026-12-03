@@ -29,13 +29,13 @@ function FarmerLoginForm() {
 
   const validatePhone = (raw: string): string | undefined => {
     const clean = normalizeIndianPhone(raw);
-    if (clean.length < 8) return 'Enter a valid 10-digit mobile number (e.g. 9876543210).';
+    if (clean.length < 8) return t('validationInvalidPhone');
     return undefined;
   };
 
   const validatePassword = (raw: string): string | undefined => {
-    if (!raw) return 'Please enter your account password.';
-    if (raw.length < 6) return 'Password must be at least 6 characters.';
+    if (!raw) return t('validationRequired');
+    if (raw.length < 6) return t('validationRequired');
     return undefined;
   };
 
@@ -182,7 +182,7 @@ function FarmerLoginForm() {
             {sessionExpired && !error && (
               <div className="mb-5">
                 <Alert variant="warning" onDismiss={() => setSessionExpired(false)}>
-                  Your session has expired. Please sign in again to continue.
+                  {t('sessionExpiredMsg')}
                 </Alert>
               </div>
             )}

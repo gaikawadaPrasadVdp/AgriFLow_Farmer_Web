@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { useAuth, useToast } from '@/context';
+import { useAuth, useLocale, useToast } from '@/context';
 import { farmerService } from '@/services';
 import {
   FarmerProfileUpdate,
@@ -44,6 +44,7 @@ const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 export default function FarmerProfilePage() {
   const { profile, refreshProfile, updateLocalProfile } = useAuth();
   const { showToast } = useToast();
+  const { t, tStatus, tCrop, locale } = useLocale();
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [docPreview, setDocPreview] = useState<{ label: string; url: string; contentType?: string } | null>(null);
@@ -203,9 +204,9 @@ export default function FarmerProfilePage() {
       const res = await farmerService.updateProfile(payload);
       if (res.data) {
         updateLocalProfile(res.data);
-        const msg = 'Farmer profile updated successfully!';
+        const msg = t('profileUpdatedSuccess');
         setSuccessMsg(msg);
-        showToast({ title: 'Profile Saved', message: msg, variant: 'success' });
+        showToast({ title: t('profileUpdatedSuccess'), message: msg, variant: 'success' });
         setIsEditOpen(false);
       }
     } catch (err: unknown) {
@@ -320,10 +321,10 @@ export default function FarmerProfilePage() {
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
             <UserCheck className="w-7 h-7 text-brand-600" />
-            Farmer Profile & KYC Information
+            {t('profileKycTitle')}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500">
-            Manage personal details, land records, settlement bank requests, and uploaded KYC documents.
+            {t('profileSubtitle')}
           </p>
         </div>
 
@@ -338,7 +339,7 @@ export default function FarmerProfilePage() {
             }}
             leftIcon={<RefreshCw className="w-4 h-4" />}
           >
-            Refresh
+            {t('refresh')}
           </Button>
           <Button
             variant="primary"
@@ -349,7 +350,7 @@ export default function FarmerProfilePage() {
             }}
             leftIcon={<Edit className="w-4 h-4" />}
           >
-            Edit Profile
+            {t('editProfileDetails')}
           </Button>
         </div>
       </div>
@@ -457,14 +458,14 @@ export default function FarmerProfilePage() {
           <Card className="p-6 space-y-6">
             <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
               <Trees className="w-5 h-5 text-brand-600" />
-              <h3 className="text-base font-bold text-slate-900">Agricultural Land & Crops</h3>
+              <h3 className="text-base font-bold text-slate-900">{t('yourFields')}</h3>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-slate-400 block font-medium">Total Land Size:</span>
+                <span className="text-slate-400 block font-medium">{t('landAreaLabel')}:</span>
                 <span className="font-black text-base text-slate-900 mt-0.5 block">
-                  {profile?.acres_of_land ?? 0} Acres
+                  {profile?.acres_of_land ?? 0} {t('acres')}
                 </span>
               </div>
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
@@ -480,15 +481,15 @@ export default function FarmerProfilePage() {
                 </span>
               </div>
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-slate-400 block font-medium">Primary Crop:</span>
+                <span className="text-slate-400 block font-medium">{t('cropNameLabel')}:</span>
                 <span className="font-bold text-sm text-brand-700 mt-0.5 block">
-                  {profile?.primary_crop || '—'}
+                  {profile?.primary_crop ? tCrop(profile.primary_crop) : '—'}
                 </span>
               </div>
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                <span className="text-slate-400 block font-medium">Secondary Crop:</span>
+                <span className="text-slate-400 block font-medium">{t('cropNameLabel')} 2:</span>
                 <span className="font-bold text-sm text-harvest-700 mt-0.5 block">
-                  {profile?.secondary_crop || '—'}
+                  {profile?.secondary_crop ? tCrop(profile.secondary_crop) : '—'}
                 </span>
               </div>
             </div>
@@ -571,7 +572,7 @@ export default function FarmerProfilePage() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <CreditCard className="w-5 h-5 text-emerald-600" />
-                <h3 className="font-bold text-slate-900 text-sm">Settlement Bank Account</h3>
+                <h3 className="font-bold text-slate-900 text-sm">{t('bankDetailsTitle')}</h3>
               </div>
               <Badge
                 variant={
@@ -583,20 +584,20 @@ export default function FarmerProfilePage() {
                 }
                 size="sm"
               >
-                {profile?.bank_status || 'pending'}
+                {tStatus(profile?.bank_status || 'pending')}
               </Badge>
             </div>
 
             {profile?.pending_bank_request && (
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-0.5">
-                <div className="font-bold capitalize">
-                  Latest Bank Request: {profile.pending_bank_request.status}
+                <div className="font-bold">
+                  {t('pendingBankRequestNotice')} ({tStatus(profile.pending_bank_request.status)})
                 </div>
                 <div>
                   {profile.pending_bank_request.bank_name} ({profile.pending_bank_request.masked_account_number})
                 </div>
                 {profile.pending_bank_request.admin_notes && (
-                  <div className="text-amber-800">Note: {profile.pending_bank_request.admin_notes}</div>
+                  <div className="text-amber-800">{profile.pending_bank_request.admin_notes}</div>
                 )}
               </div>
             )}
@@ -604,16 +605,16 @@ export default function FarmerProfilePage() {
             <div className="space-y-2.5 text-xs">
               {profile?.account_holder_name && (
                 <div>
-                  <span className="text-slate-400 block">Account Holder Name:</span>
+                  <span className="text-slate-400 block">{t('accountHolderLabel')}:</span>
                   <span className="font-bold text-slate-900">{profile.account_holder_name}</span>
                 </div>
               )}
               <div>
-                <span className="text-slate-400 block">Bank Name:</span>
-                <span className="font-bold text-slate-900">{profile?.bank_name || 'Not added yet'}</span>
+                <span className="text-slate-400 block">{t('bankNameLabel')}:</span>
+                <span className="font-bold text-slate-900">{profile?.bank_name || '—'}</span>
               </div>
               <div>
-                <span className="text-slate-400 block">Account Number:</span>
+                <span className="text-slate-400 block">{t('accountNumberLabel')}:</span>
                 <span className="font-mono font-bold text-slate-900">
                   {profile?.bank_account_number || '—'}
                 </span>

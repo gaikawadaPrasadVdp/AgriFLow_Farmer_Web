@@ -1,0 +1,20 @@
+{
+  "financialLedger": "Financial Ledger & Payouts",
+  "transactionsSubtitle": "Track all seed purchases, grain sale payouts, storage fees, and downloadable receipts.",
+  "downloadReceipt": "Receipt PDF",
+  "totalCredits": "Total Credits",
+  "totalDebits": "Total Debits",
+  "netBalance": "Net Balance",
+  "transactionTypeCol": "Type",
+  "descriptionCol": "Description",
+  "amountCol": "Amount",
+  "dateCol": "Date",
+  "statusCol": "Status",
+  "referenceCol": "Reference",
+  "noTransactionsTitle": "No Transactions Found",
+  "noTransactionsDesc": "Your seed payments, grain sale payouts, and storage settlements will appear here.",
+  "type_seed_purchase": "Seed Purchase",
+  "type_grain_sale": "Grain Sale Payout",
+  "type_storage_fee": "Storage Fee",
+  "type_refund": "Refund"
+}

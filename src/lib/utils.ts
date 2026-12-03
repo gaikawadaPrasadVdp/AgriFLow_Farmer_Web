@@ -5,12 +5,18 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatCurrency(amount: number | string | null | undefined): string {
+function toIntlLocale(locale?: string): string {
+  if (locale === 'te' || locale === 'te-IN') return 'te-IN';
+  if (locale === 'hi' || locale === 'hi-IN') return 'hi-IN';
+  return 'en-IN';
+}
+
+export function formatCurrency(amount: number | string | null | undefined, locale?: string): string {
   if (amount === null || amount === undefined || isNaN(Number(amount))) {
     return '₹0.00';
   }
   const numeric = Number(amount);
-  return new Intl.NumberFormat('en-IN', {
+  return new Intl.NumberFormat(toIntlLocale(locale), {
     style: 'currency',
     currency: 'INR',
     maximumFractionDigits: 2,
@@ -18,12 +24,12 @@ export function formatCurrency(amount: number | string | null | undefined): stri
   }).format(numeric);
 }
 
-export function formatDate(dateString: string | null | undefined): string {
+export function formatDate(dateString: string | null | undefined, locale?: string): string {
   if (!dateString) return '—';
   try {
     const d = new Date(dateString);
     if (isNaN(d.getTime())) return dateString;
-    return new Intl.DateTimeFormat('en-IN', {
+    return new Intl.DateTimeFormat(toIntlLocale(locale), {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -33,12 +39,12 @@ export function formatDate(dateString: string | null | undefined): string {
   }
 }
 
-export function formatDateTime(dateString: string | null | undefined): string {
+export function formatDateTime(dateString: string | null | undefined, locale?: string): string {
   if (!dateString) return '—';
   try {
     const d = new Date(dateString);
     if (isNaN(d.getTime())) return dateString;
-    return new Intl.DateTimeFormat('en-IN', {
+    return new Intl.DateTimeFormat(toIntlLocale(locale), {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -50,9 +56,9 @@ export function formatDateTime(dateString: string | null | undefined): string {
   }
 }
 
-export function formatNumber(num: number | string | null | undefined): string {
+export function formatNumber(num: number | string | null | undefined, locale?: string): string {
   if (num === null || num === undefined || isNaN(Number(num))) return '0';
-  return new Intl.NumberFormat('en-IN').format(Number(num));
+  return new Intl.NumberFormat(toIntlLocale(locale)).format(Number(num));
 }
 
 /**

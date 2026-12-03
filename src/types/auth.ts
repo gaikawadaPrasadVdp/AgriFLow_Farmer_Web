@@ -11,6 +11,7 @@ export interface FarmerUser {
   email: string | null;
   role: UserRole;
   status: UserStatus;
+  preferred_language?: 'en' | 'te' | 'hi';
 }
 
 export interface PendingBankRequestOut {
@@ -37,6 +38,7 @@ export interface FarmerProfileOut {
   date_of_birth?: string | null;
   masked_aadhaar?: string | null;
   status: string;
+  preferred_language?: 'en' | 'te' | 'hi';
   farm_name: string | null;
   address: string | null;
   village: string | null;
@@ -84,6 +86,7 @@ export interface FarmerProfileUpdate {
   irrigation_type?: string | null;
   primary_crop?: string | null;
   secondary_crop?: string | null;
+  preferred_language?: 'en' | 'te' | 'hi' | null;
 }
 
 export interface FarmerLoginRequest {

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, use } from 'react';
 import Link from 'next/link';
-import { useToast } from '@/context';
+import { useLocale, useToast } from '@/context';
 import { cropService } from '@/services';
 import { CropOut, VisitOut, ScanOut, CropStage } from '@/types';
 import { Card, Button, Badge, Skeleton, Alert, Tabs, Textarea, Modal, Input, Select } from '@/components/ui';
@@ -36,6 +36,7 @@ export default function CropDetailPage({
   const cropId = resolvedParams.id;
 
   const { showToast } = useToast();
+  const { t, tStatus, tCrop, locale } = useLocale();
   const [crop, setCrop] = useState<CropOut | null>(null);
   const [inspections, setInspections] = useState<VisitOut[]>([]);
   const [visits, setVisits] = useState<VisitOut[]>([]);
@@ -171,15 +172,15 @@ export default function CropDetailPage({
         <div className="flex items-center gap-3">
           <Link href="/crops">
             <Button variant="ghost" size="sm" leftIcon={<ArrowLeft className="w-4 h-4" />}>
-              Back to Crops
+              {t('backToCrops')}
             </Button>
           </Link>
           <div>
             <h1 className="font-display text-2xl font-bold text-forest tracking-tight">
-              {crop?.crop_name || `${crop?.crop_type || 'Crop'} Field`}
+              {crop?.crop_name || tCrop(crop?.crop_type) || t('cropDetailsTitle')}
             </h1>
             <p className="text-xs text-botanical-muted">
-              Crop ID: <span className="font-mono">{cropId.slice(0, 8)}</span> • Sri Siva Sai Seeds Crop Health Monitoring
+              <span className="font-mono">{cropId.slice(0, 8)}</span> • {t('brandName')}
             </p>
           </div>
         </div>
@@ -192,7 +193,7 @@ export default function CropDetailPage({
             isLoading={loading}
             leftIcon={<RefreshCw className="w-4 h-4" />}
           >
-            Refresh
+            {t('refresh')}
           </Button>
           {crop && !crop.is_deleted && (
             <>
@@ -207,7 +208,7 @@ export default function CropDetailPage({
                   setEditOpen(true);
                 }}
               >
-                Update Stage
+                {t('editCropStage')}
               </Button>
               <Button
                 variant="ghost"
@@ -216,7 +217,7 @@ export default function CropDetailPage({
                 leftIcon={<Archive className="w-4 h-4" />}
                 onClick={() => setCloseOpen(true)}
               >
-                Close Crop
+                {t('closeCrop')}
               </Button>
             </>
           )}

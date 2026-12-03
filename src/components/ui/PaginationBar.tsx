@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useLocale } from '@/context/LocaleContext';
 
 export interface PaginationBarProps {
   page: number;
@@ -24,6 +25,7 @@ export function PaginationBar({
   isFetching = false,
   pageSizeOptions = [10, 20, 50],
 }: PaginationBarProps) {
+  const { t } = useLocale();
   if (total <= 0) return null;
 
   const safeTotalPages = Math.max(1, totalPages || Math.ceil(total / Math.max(1, pageSize)));
@@ -50,18 +52,16 @@ export function PaginationBar({
     >
       <div className="flex items-center gap-3 flex-wrap">
         <span className="tabular-nums">
-          Showing <strong className="text-forest">{start}–{end}</strong> of{' '}
-          <strong className="text-forest">{total}</strong>
+          {t('showingRecords', { from: start, to: end, total })}
         </span>
         {isFetching && (
           <span className="inline-flex items-center gap-1.5 text-canopy-deep font-medium">
             <span className="w-3 h-3 border-2 border-meadow border-t-canopy rounded-full animate-spin" />
-            Updating…
+            {t('loading')}
           </span>
         )}
         {onPageSizeChange && (
           <label className="inline-flex items-center gap-1.5">
-            <span className="text-botanical-muted">Rows:</span>
             <select
               aria-label="Rows per page"
               value={pageSize}
@@ -70,7 +70,7 @@ export function PaginationBar({
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt}
+                  {t('perPage', { size: opt })}
                 </option>
               ))}
             </select>
@@ -83,11 +83,11 @@ export function PaginationBar({
           type="button"
           onClick={() => onPageChange(Math.max(1, page - 1))}
           disabled={page <= 1}
-          aria-label="Previous page"
+          aria-label={t('previous')}
           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-botanical-line bg-white text-forest font-medium hover:bg-meadow/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy"
         >
           <ChevronLeft size={14} aria-hidden="true" />
-          <span className="hidden sm:inline">Prev</span>
+          <span className="hidden sm:inline">{t('previous')}</span>
         </button>
 
         {pages.map((item, idx) =>
@@ -116,10 +116,10 @@ export function PaginationBar({
           type="button"
           onClick={() => onPageChange(Math.min(safeTotalPages, page + 1))}
           disabled={page >= safeTotalPages}
-          aria-label="Next page"
+          aria-label={t('next')}
           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-botanical-line bg-white text-forest font-medium hover:bg-meadow/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy"
         >
-          <span className="hidden sm:inline">Next</span>
+          <span className="hidden sm:inline">{t('next')}</span>
           <ChevronRight size={14} aria-hidden="true" />
         </button>
       </div>

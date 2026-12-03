@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { PublicNavbar, PublicFooter } from '@/components/layout';
 import { Button, Card, Badge, Skeleton, MarketRateTicker } from '@/components/ui';
+import { useLocale } from '@/context/LocaleContext';
 import { publicService } from '@/services';
 import { MarketRatePublic, SeedPublic, PublicStatsResponse } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
+  const { t, tCrop, locale } = useLocale();
   const [stats, setStats] = useState<PublicStatsResponse | null>(null);
   const [marketRates, setMarketRates] = useState<MarketRatePublic[]>([]);
   const [seeds, setSeeds] = useState<SeedPublic[]>([]);
@@ -77,18 +79,15 @@ export default function HomePage() {
             <div className="lg:col-span-7 space-y-6">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-500/10 border border-brand-500/30 text-brand-300 text-xs font-semibold">
                 <Sparkles className="w-3.5 h-3.5 text-harvest-400" />
-                <span>Sri Siva Sai Seeds Official Digital Platform</span>
+                <span>{t('brandName')} • {t('brandSub')}</span>
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-tight">
-                Empowering India&apos;s Farmers with{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-400 via-brand-300 to-harvest-400">
-                  Certified Seeds & Fair Mandi Rates
-                </span>
+                {t('heroHeadline')}
               </h1>
 
               <p className="text-base sm:text-lg text-slate-300 max-w-2xl leading-relaxed">
-                Connect directly with certified seed distribution, transparent daily APMC market prices, modern climate-controlled warehouses, and AI crop disease scanning.
+                {t('heroSubheadline')}
               </p>
 
               {/* Action Buttons */}

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useAuth, useToast } from '@/context';
+import { useAuth, useLocale, useToast } from '@/context';
 import { grainSaleService, warehouseService } from '@/services';
 import { WarehousePublic, WarehouseSlotPublic, BookingOut, BookSlotIn, GrainOfferOut } from '@/types';
 import {
@@ -35,6 +35,7 @@ import {
 export default function FarmerWarehousesPage() {
   const { profile } = useAuth();
   const { showToast } = useToast();
+  const { t, tStatus, tCrop, tGrade, locale } = useLocale();
   const [activeTab, setActiveTab] = useState<'warehouses' | 'bookings'>('warehouses');
   const [warehouses, setWarehouses] = useState<WarehousePublic[]>([]);
   const [bookings, setBookings] = useState<BookingOut[]>([]);
@@ -185,19 +186,19 @@ export default function FarmerWarehousesPage() {
     const trimmedAddr = deliveryAddress.trim();
 
     if (trimmedGrain.length < 2) {
-      setModalError('Grain type must be at least 2 characters.');
+      setModalError(t('validationRequired'));
       return;
     }
     if (!Number.isFinite(qty) || qty <= 0 || qty > 10000000) {
-      setModalError('Estimated quantity must be greater than 0 kg.');
+      setModalError(t('validationPositiveNumber'));
       return;
     }
     if (!bookingDate || bookingDate < todayStr) {
-      setModalError('Intake delivery date cannot be in the past.');
+      setModalError(t('selectValidDate'));
       return;
     }
     if (trimmedAddr.length < 4) {
-      setModalError('Delivery / vehicle point must be at least 4 characters.');
+      setModalError(t('validationRequired'));
       return;
     }
 
@@ -217,9 +218,9 @@ export default function FarmerWarehousesPage() {
 
       const res = await warehouseService.bookSlot(payload);
       if (res.data) {
-        const msg = `Booked storage slot at ${selectedWarehouse.name} (Status: ${res.data.status}).`;
-        setSuccessMsg(msg);
-        showToast({ title: 'Slot Booked', message: msg, variant: 'success' });
+        const msg = `${selectedWarehouse.name} (${tStatus(res.data.status)})`;
+        setSuccessMsg(t('bookingSuccess'));
+        showToast({ title: t('bookingSuccess'), message: msg, variant: 'success' });
         setSelectedWarehouse(null);
         setVehicleNumber('');
         setNotes('');
@@ -239,9 +240,9 @@ export default function FarmerWarehousesPage() {
     setError(null);
     try {
       await warehouseService.cancelBooking(cancelTarget.id);
-      const msg = `Booking #${cancelTarget.id.slice(0, 8)} cancelled successfully.`;
-      setSuccessMsg(msg);
-      showToast({ title: 'Booking Cancelled', message: msg, variant: 'info' });
+      const msg = `#${cancelTarget.id.slice(0, 8)}`;
+      setSuccessMsg(t('bookingCancelledSuccess'));
+      showToast({ title: t('bookingCancelledSuccess'), message: msg, variant: 'info' });
       setCancelTarget(null);
       await Promise.all([loadWarehouses(), loadBookings()]);
     } catch (err: unknown) {
@@ -273,10 +274,10 @@ export default function FarmerWarehousesPage() {
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-forest tracking-tight flex items-center gap-2.5">
             <Warehouse className="w-7 h-7 text-amberwarm" />
-            Warehouse &amp; Storage Management
+            {t('storageHubs')}
           </h1>
           <p className="text-xs sm:text-sm text-botanical-muted">
-            Book climate-controlled storage slots ({formatQuintals(100)} = 100 kg), preserve harvested grain, and manage delivery appointments.
+            {t('warehousesSubtitle')}
           </p>
         </div>
 
@@ -290,7 +291,7 @@ export default function FarmerWarehousesPage() {
           isLoading={loading || bookingsLoading}
           leftIcon={<RefreshCw className="w-4 h-4" />}
         >
-          Refresh
+          {t('refresh')}
         </Button>
       </div>
 
@@ -300,16 +301,16 @@ export default function FarmerWarehousesPage() {
       {/* Tabs */}
       <Tabs
         tabs={[
-          { id: 'warehouses', label: 'Storage Hubs & Warehouses', icon: <Building className="w-4 h-4" /> },
+          { id: 'warehouses', label: t('storageHubs'), icon: <Building className="w-4 h-4" /> },
           {
             id: 'bookings',
-            label: 'My Slot Bookings',
+            label: t('myBookings'),
             icon: <Calendar className="w-4 h-4" />,
             badge: totalBookings,
           },
         ]}
         activeTab={activeTab}
-        onChange={(t) => setActiveTab(t as typeof activeTab)}
+        onChange={(tab) => setActiveTab(tab as typeof activeTab)}
       />
 
       {/* TAB 1: WAREHOUSES */}
@@ -324,7 +325,7 @@ export default function FarmerWarehousesPage() {
           <div className="bg-white p-4 rounded-2xl border border-botanical-line shadow-xs flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
             <div className="w-full sm:w-80">
               <Input
-                placeholder="Search warehouse name or location…"
+                placeholder={t('search')}
                 value={hubSearch}
                 onChange={(e) => setHubSearch(e.target.value)}
                 leftIcon={<Search className="w-4 h-4" />}
@@ -332,14 +333,14 @@ export default function FarmerWarehousesPage() {
             </div>
             <div className="w-full sm:w-44">
               <Select
-                aria-label="Filter warehouse availability"
+                aria-label={t('statusCol')}
                 value={hubStatusFilter}
                 onChange={(e) => setHubStatusFilter(e.target.value)}
               >
-                <option value="all">All Hubs</option>
-                <option value="available">Space Available</option>
-                <option value="Moderate">Moderate Load</option>
-                <option value="Full">At Capacity</option>
+                <option value="all">{t('all')}</option>
+                <option value="available">{t('status_active')}</option>
+                <option value="Moderate">Moderate</option>
+                <option value="Full">Full</option>
               </Select>
             </div>
           </div>
@@ -356,7 +357,8 @@ export default function FarmerWarehousesPage() {
             </div>
           ) : visibleWarehouses.length === 0 ? (
             <Card className="p-12 text-center text-slate-500">
-              No partner warehouses listed at this time.
+              <p className="font-bold text-forest">{t('noWarehousesFound')}</p>
+              <p className="text-xs mt-1">{t('noWarehousesDesc')}</p>
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -395,15 +397,15 @@ export default function FarmerWarehousesPage() {
 
                       <div className="space-y-2 py-3 border-y border-botanical-line text-xs text-botanical-muted">
                         <div className="flex items-center justify-between">
-                          <span>Total Capacity:</span>
+                          <span>{t('totalCapacity', { qty: formatQuintals(totalKg) })}</span>
                           <span className="font-mono font-bold text-forest">
-                            {formatQuintals(totalKg)} ({formatNumber(totalKg)} kg)
+                            {formatNumber(totalKg, locale)} {t('kg')}
                           </span>
                         </div>
                         <div className="flex items-center justify-between">
-                          <span>Available Space:</span>
+                          <span>{t('availableCapacity', { qty: formatQuintals(availKg) })}</span>
                           <span className="font-mono font-bold text-canopy-deep">
-                            {formatQuintals(availKg)} ({formatNumber(availKg)} kg)
+                            {formatNumber(availKg, locale)} {t('kg')}
                           </span>
                         </div>
                         {totalKg > 0 && (
@@ -418,7 +420,7 @@ export default function FarmerWarehousesPage() {
                         )}
                         {w.contact_number && (
                           <div className="flex items-center justify-between">
-                            <span>Contact:</span>
+                            <span>{t('navPublicContact')}:</span>
                             <span className="font-mono font-medium text-forest">{w.contact_number}</span>
                           </div>
                         )}
@@ -426,7 +428,7 @@ export default function FarmerWarehousesPage() {
                     </div>
 
                     <div className="pt-5 mt-5 border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-xs text-slate-400 font-medium">Digital Intake</span>
+                      <span className="text-xs text-slate-400 font-medium">{t('storageHubs')}</span>
                       <Button
                         variant="harvest"
                         size="sm"
@@ -435,7 +437,7 @@ export default function FarmerWarehousesPage() {
                         leftIcon={<Calendar className="w-4 h-4 text-slate-950" />}
                         className="text-slate-950 font-bold"
                       >
-                        {isFull ? 'At Capacity' : 'Book Slot'}
+                        {t('bookSlot')}
                       </Button>
                     </div>
                   </Card>
@@ -460,13 +462,13 @@ export default function FarmerWarehousesPage() {
                     setStatusFilter(st);
                     setPage(1);
                   }}
-                  className={`snap-start px-3.5 py-1.5 rounded-xl text-xs font-semibold capitalize whitespace-nowrap transition-colors ${
+                  className={`snap-start px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
                     statusFilter === st
                       ? 'bg-forest text-white shadow-xs'
                       : 'bg-white text-botanical-muted border border-botanical-line hover:bg-meadow'
                   }`}
                 >
-                  {st === 'all' ? 'All Bookings' : st}
+                  {tStatus(st)}
                 </button>
               ))}
             </div>
@@ -477,12 +479,12 @@ export default function FarmerWarehousesPage() {
           ) : bookings.length === 0 ? (
             <Card className="p-12 text-center space-y-3">
               <Calendar className="w-12 h-12 text-slate-300 mx-auto" />
-              <h3 className="font-bold text-slate-800">No Slot Bookings Found</h3>
+              <h3 className="font-bold text-slate-800">{t('noBookingsYet')}</h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                Reserve space in a partner warehouse before harvest to ensure rapid moisture check and secure storage.
+                {t('noBookingsDesc')}
               </p>
               <Button variant="primary" size="sm" onClick={() => setActiveTab('warehouses')}>
-                Explore Warehouses
+                {t('storageHubs')}
               </Button>
             </Card>
           ) : (
@@ -491,12 +493,12 @@ export default function FarmerWarehousesPage() {
                 <table className="w-full text-left text-sm text-botanical-ink">
                   <thead className="sticky top-0 z-10 bg-canvas border-b border-botanical-line text-xs font-bold uppercase tracking-wider text-botanical-muted">
                     <tr>
-                      <th className="px-6 py-4">Booking ID</th>
-                      <th className="px-6 py-4">Warehouse & Schedule</th>
-                      <th className="px-6 py-4">Grain Type</th>
-                      <th className="px-6 py-4">Quantity</th>
-                      <th className="px-6 py-4">Status</th>
-                      <th className="px-6 py-4 text-right">Action</th>
+                      <th className="px-6 py-4">{t('bookingReference')}</th>
+                      <th className="px-6 py-4">{t('storageHubs')}</th>
+                      <th className="px-6 py-4">{t('commodityLabel')}</th>
+                      <th className="px-6 py-4">{t('quantityCol')}</th>
+                      <th className="px-6 py-4">{t('statusCol')}</th>
+                      <th className="px-6 py-4 text-right">{t('cancelBookingBtn')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -509,20 +511,20 @@ export default function FarmerWarehousesPage() {
                           </td>
                           <td className="px-6 py-4">
                             <span className="font-bold text-slate-900 block">
-                              {b.warehouse?.name || 'Partner Warehouse'}
+                              {b.warehouse?.name || t('storageHubs')}
                             </span>
                             <span className="text-xs text-slate-400">
-                              {formatDate(b.booking_date)}
+                              {formatDate(b.booking_date, locale)}
                               {b.slot_time ? ` • ${b.slot_time}` : ''}
                             </span>
                             {b.vehicle_number && (
                               <span className="inline-block mt-1 px-2 py-0.5 rounded bg-meadow text-forest font-mono text-[10px] font-bold">
-                                Vehicle: {b.vehicle_number}
+                                {b.vehicle_number}
                               </span>
                             )}
                           </td>
-                          <td className="px-6 py-4 font-semibold text-slate-800">{b.grain_type}</td>
-                          <td className="px-6 py-4 font-bold text-emerald-700">{formatNumber(b.quantity_kg)} kg</td>
+                          <td className="px-6 py-4 font-semibold text-slate-800">{tCrop(b.grain_type)}</td>
+                          <td className="px-6 py-4 font-bold text-emerald-700">{formatNumber(b.quantity_kg, locale)} {t('kg')}</td>
                           <td className="px-6 py-4">
                             <Badge
                               variant={
@@ -536,7 +538,7 @@ export default function FarmerWarehousesPage() {
                               }
                               size="sm"
                             >
-                              {b.status}
+                              {tStatus(b.status)}
                             </Badge>
                           </td>
                           <td className="px-6 py-4 text-right">
@@ -548,7 +550,7 @@ export default function FarmerWarehousesPage() {
                                 leftIcon={<Trash2 className="w-3.5 h-3.5 text-red-500" />}
                                 className="text-red-600 hover:bg-red-50"
                               >
-                                Cancel
+                                {t('cancel')}
                               </Button>
                             ) : (
                               <span className="text-xs text-slate-400">—</span>
@@ -584,8 +586,8 @@ export default function FarmerWarehousesPage() {
           isOpen={!!selectedWarehouse}
           onClose={() => setSelectedWarehouse(null)}
           closeOnBackdrop={false}
-          title={`Book Storage Slot at ${selectedWarehouse.name}`}
-          description={`${selectedWarehouse.location || selectedWarehouse.address} • Available: ${formatNumber(selectedWarehouse.available_capacity)} kg`}
+          title={`${t('bookStorageModalTitle')} — ${selectedWarehouse.name}`}
+          description={`${selectedWarehouse.location || selectedWarehouse.address} • ${formatNumber(selectedWarehouse.available_capacity, locale)} ${t('kg')}`}
         >
           <form onSubmit={handleBookSlotSubmit} className="space-y-4">
             {modalError && (
@@ -724,7 +726,7 @@ export default function FarmerWarehousesPage() {
 
             <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
               <Button type="button" variant="outline" size="md" onClick={() => setSelectedWarehouse(null)}>
-                Cancel
+                {t('cancel')}
               </Button>
               <Button
                 variant="primary"
@@ -733,7 +735,7 @@ export default function FarmerWarehousesPage() {
                 isLoading={bookingSubmitting}
                 leftIcon={<CheckCircle2 className="w-4 h-4" />}
               >
-                Confirm Slot Booking
+                {t('bookSlot')}
               </Button>
             </div>
           </form>
@@ -745,12 +747,12 @@ export default function FarmerWarehousesPage() {
         <Modal
           isOpen={!!cancelTarget}
           onClose={() => setCancelTarget(null)}
-          title="Cancel Storage Slot Booking"
-          description={`Are you sure you want to cancel booking #${cancelTarget.id.slice(0, 8)} for ${cancelTarget.quantity_kg} kg ${cancelTarget.grain_type}?`}
+          title={t('cancelBookingBtn')}
+          description={`#${cancelTarget.id.slice(0, 8)} • ${cancelTarget.quantity_kg} ${t('kg')} ${tCrop(cancelTarget.grain_type)}`}
         >
           <div className="flex justify-end gap-3 pt-4">
             <Button variant="outline" size="md" onClick={() => setCancelTarget(null)}>
-              Keep Booking
+              {t('close')}
             </Button>
             <Button
               variant="danger"
@@ -758,7 +760,7 @@ export default function FarmerWarehousesPage() {
               onClick={handleConfirmCancel}
               isLoading={cancelling}
             >
-              Confirm Cancellation
+              {t('confirm')}
             </Button>
           </div>
         </Modal>

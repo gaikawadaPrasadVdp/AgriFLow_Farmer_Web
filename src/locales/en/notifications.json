@@ -1,0 +1,10 @@
+{
+  "notificationsTitle": "Alerts & Updates",
+  "notificationsSubtitle": "Stay informed on seed orders, grain offer quotes, warehouse bookings, and mandi alerts.",
+  "markAllRead": "Mark All Read",
+  "markRead": "Mark Read",
+  "unreadOnly": "Unread Only",
+  "noNotificationsTitle": "No Alerts",
+  "noNotificationsDesc": "You are all caught up! New updates on your orders and offers will appear here.",
+  "allMarkedReadSuccess": "All notifications marked as read."
+}

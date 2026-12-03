@@ -1,8 +1,12 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import { Sprout, Phone, Mail, MapPin, ShieldCheck, Award, HeartHandshake, ArrowUpRight } from 'lucide-react';
+import { useLocale } from '@/context/LocaleContext';
 
 export function PublicFooter() {
+  const { t } = useLocale();
   return (
     <footer className="bg-slate-950 text-slate-300 border-t border-slate-800">
       {/* Top Banner */}
@@ -56,12 +60,12 @@ export function PublicFooter() {
                   Agri<span className="text-brand-500">Flow</span>
                 </span>
                 <span className="ml-2 text-xs font-semibold px-2 py-0.5 rounded bg-brand-900/60 text-brand-300 border border-brand-700/50">
-                  Farmer First
+                  {t('brandSub')}
                 </span>
               </div>
             </div>
             <p className="text-sm text-slate-400 leading-relaxed max-w-sm">
-              Empowering farmers with high-quality hybrid seeds, modern warehouse storage, daily transparent market rates, and AI crop health advisory under Sri Siva Sai Seeds.
+              {t('heroSubheadline')}
             </p>
             <div className="pt-2 text-xs text-slate-400 space-y-2">
               <div className="flex items-center gap-2.5">
@@ -81,31 +85,31 @@ export function PublicFooter() {
 
           {/* Quick Links */}
           <div>
-            <h5 className="text-sm font-bold uppercase tracking-wider text-white mb-4">Farmer Portal</h5>
+            <h5 className="text-sm font-bold uppercase tracking-wider text-white mb-4">{t('farmerPortalBtn')}</h5>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link href="/login" className="hover:text-brand-400 transition-colors">
-                  Farmer Sign In
+                  {t('signInHeading')}
                 </Link>
               </li>
               <li>
                 <Link href="/register" className="hover:text-brand-400 transition-colors">
-                  Register New Account
+                  {t('registerFarm')}
                 </Link>
               </li>
               <li>
                 <Link href="/market-rates" className="hover:text-brand-400 transition-colors">
-                  Live Mandi Prices
+                  {t('navPublicRates')}
                 </Link>
               </li>
               <li>
                 <Link href="/seeds" className="hover:text-brand-400 transition-colors">
-                  Seed Catalog & Varieties
+                  {t('navPublicSeeds')}
                 </Link>
               </li>
               <li>
                 <Link href="/services" className="hover:text-brand-400 transition-colors">
-                  Warehouse Storage
+                  {t('navPublicServices')}
                 </Link>
               </li>
             </ul>
@@ -113,26 +117,26 @@ export function PublicFooter() {
 
           {/* Information */}
           <div>
-            <h5 className="text-sm font-bold uppercase tracking-wider text-white mb-4">About & Help</h5>
+            <h5 className="text-sm font-bold uppercase tracking-wider text-white mb-4">{t('navPublicAbout')}</h5>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link href="/about" className="hover:text-brand-400 transition-colors">
-                  Our Mission & Heritage
+                  {t('navPublicAbout')}
                 </Link>
               </li>
               <li>
                 <Link href="/services" className="hover:text-brand-400 transition-colors">
-                  Agronomy Advisory
+                  {t('navPublicServices')}
                 </Link>
               </li>
               <li>
                 <Link href="/help" className="hover:text-brand-400 transition-colors">
-                  Farmer Help & FAQs
+                  {t('navPublicHelp')}
                 </Link>
               </li>
               <li>
                 <Link href="/contact" className="hover:text-brand-400 transition-colors">
-                  Contact Regional Centers
+                  {t('navPublicContact')}
                 </Link>
               </li>
               <li>
@@ -182,13 +186,13 @@ export function PublicFooter() {
         </div>
 
         <div className="mt-12 pt-8 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} AgriFlow / Sri Siva Sai Seeds. All rights reserved. Dedicated to India&apos;s Farmers.</p>
+          <p>© {new Date().getFullYear()} AgriFlow / {t('brandName')}. {t('footerRights')}</p>
           <p className="flex items-center gap-4">
-            <Link href="/privacy" className="hover:text-slate-400 transition-colors">Privacy</Link>
+            <Link href="/privacy" className="hover:text-slate-400 transition-colors">{t('privacyPolicy')}</Link>
             <span>•</span>
-            <Link href="/terms" className="hover:text-slate-400 transition-colors">Terms</Link>
+            <Link href="/terms" className="hover:text-slate-400 transition-colors">{t('termsOfService')}</Link>
             <span>•</span>
-            <Link href="/contact" className="hover:text-slate-400 transition-colors">Contact Support</Link>
+            <Link href="/contact" className="hover:text-slate-400 transition-colors">{t('navPublicContact')}</Link>
           </p>
         </div>
       </div>

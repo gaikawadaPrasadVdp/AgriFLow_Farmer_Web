@@ -17,6 +17,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { parseApiError } from '@/lib/utils';
+import { useLocale } from '@/context/LocaleContext';
 
 function normalizeIndianPhone(raw: string): string {
   const digits = raw.replace(/\D/g, '');
@@ -26,6 +27,7 @@ function normalizeIndianPhone(raw: string): string {
 }
 
 export default function FarmerRegisterPage() {
+  const { t } = useLocale();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');

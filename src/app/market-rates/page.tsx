@@ -9,9 +9,11 @@ import { useMarketRateHistoryQuery } from '@/hooks/useFarmerQueries';
 import { MarketRatePublic } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { useDelayedLoading } from '@/lib/useDelayedLoading';
+import { useLocale } from '@/context/LocaleContext';
 import { TrendingUp, Search, RefreshCw, ArrowRight, ArrowUpRight, ArrowDownRight, Minus } from 'lucide-react';
 
 export default function MarketRatesPage() {
+  const { t, tCrop, tGrade, locale } = useLocale();
   const [rates, setRates] = useState<MarketRatePublic[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const showSkeleton = useDelayedLoading(loading && rates.length === 0, 300);
@@ -88,13 +90,13 @@ export default function MarketRatesPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
             <TrendingUp className="w-3.5 h-3.5" />
-            <span>APMC Mandi Price Intelligence</span>
+            <span>{t('liveMandiBenchmarks')}</span>
           </div>
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight">
-            Today&apos;s Mandi Market Rates
+            {t('todaysMandiPrices')}
           </h1>
           <p className="text-slate-300 text-sm sm:text-base max-w-2xl">
-            Live prices for major agricultural commodities and certified seed yields across regional mandis. Transparent benchmark rates with zero brokerage.
+            {t('heroSubheadline')}
           </p>
         </div>
       </section>

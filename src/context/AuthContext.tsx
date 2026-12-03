@@ -53,9 +53,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             email: res.data.email,
             role: 'farmer',
             status: (res.data.status as any) || 'active',
+            preferred_language: res.data.preferred_language,
           };
           setUser(farmerUser);
           setProfile(res.data);
+          if (
+            typeof window !== 'undefined' &&
+            (res.data.preferred_language === 'en' ||
+              res.data.preferred_language === 'te' ||
+              res.data.preferred_language === 'hi')
+          ) {
+            window.dispatchEvent(
+              new CustomEvent('agriflow:profile-locale-loaded', {
+                detail: { locale: res.data.preferred_language },
+              })
+            );
+          }
           return;
         }
       } catch (err: any) {
@@ -135,6 +148,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await farmerService.getProfile();
       if (res.data) {
         setProfile(res.data);
+        if (
+          typeof window !== 'undefined' &&
+          (res.data.preferred_language === 'en' ||
+            res.data.preferred_language === 'te' ||
+            res.data.preferred_language === 'hi')
+        ) {
+          window.dispatchEvent(
+            new CustomEvent('agriflow:profile-locale-loaded', {
+              detail: { locale: res.data.preferred_language },
+            })
+          );
+        }
         return res.data;
       }
     } catch (e) {
@@ -142,6 +167,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     return null;
   };
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !user) return;
+    const handleLocaleChange = (event: Event) => {
+      const custom = event as CustomEvent<{
+        locale?: 'en' | 'te' | 'hi';
+        persistRemote?: boolean;
+      }>;
+      const nextLocale = custom.detail?.locale;
+      if (
+        !custom.detail?.persistRemote ||
+        (nextLocale !== 'en' && nextLocale !== 'te' && nextLocale !== 'hi')
+      ) {
+        return;
+      }
+      if (profile?.preferred_language === nextLocale) return;
+      farmerService
+        .updateProfile({ preferred_language: nextLocale })
+        .then(() => {
+          setProfile((prev) => (prev ? { ...prev, preferred_language: nextLocale } : prev));
+          setUser((prev) => (prev ? { ...prev, preferred_language: nextLocale } : prev));
+        })
+        .catch(() => {
+          // Non-blocking: local preference already saved in localStorage
+        });
+    };
+    window.addEventListener('agriflow:locale-changed', handleLocaleChange);
+    return () => {
+      window.removeEventListener('agriflow:locale-changed', handleLocaleChange);
+    };
+  }, [user, profile?.preferred_language]);
 
   const updateLocalProfile = (partial: Partial<FarmerProfileOut>) => {
     if (!profile) return;

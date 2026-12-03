@@ -1,0 +1,20 @@
+{
+  "financialLedger": "ఆర్థిక ఖాతా & చెల్లింపులు",
+  "transactionsSubtitle": "అన్ని విత్తన కొనుగోళ్లు, ధాన్యం అమ్మకపు చెల్లింపులు, గిడ్డంగి రుసుములు మరియు రసీదులను చూడండి.",
+  "downloadReceipt": "రసీదు PDF",
+  "totalCredits": "మొత్తం జమ",
+  "totalDebits": "మొత్తం ఖర్చు",
+  "netBalance": "నికర నిల్వ",
+  "transactionTypeCol": "రకం",
+  "descriptionCol": "వివరణ",
+  "amountCol": "మొత్తం",
+  "dateCol": "తేదీ",
+  "statusCol": "స్థితి",
+  "referenceCol": "రిఫరెన్స్",
+  "noTransactionsTitle": "లావాదేవీలు కనుగొనబడలేదు",
+  "noTransactionsDesc": "మీ విత్తన చెల్లింపులు, ధాన్యం అమ్మకపు ఆదాయం మరియు గిడ్డంగి ఖాతాలు ఇక్కడ కనిపిస్తాయి.",
+  "type_seed_purchase": "విత్తన కొనుగోలు",
+  "type_grain_sale": "ధాన్యం అమ్మకం ఆదాయం",
+  "type_storage_fee": "గిడ్డంగి రుసుము",
+  "type_refund": "రీఫండ్"
+}

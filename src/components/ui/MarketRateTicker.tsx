@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { MarketRateOut, MarketRatePublic } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 import { TrendingUp, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { useLocale } from '@/context/LocaleContext';
 
 export interface MarketRateTickerProps {
   rates: Array<MarketRateOut | MarketRatePublic>;
@@ -12,6 +13,7 @@ export interface MarketRateTickerProps {
 }
 
 export function MarketRateTicker({ rates, href = '/market-rates' }: MarketRateTickerProps) {
+  const { t, tCrop, locale } = useLocale();
   if (!rates || rates.length === 0) return null;
 
   const items = rates.slice(0, 12);
@@ -30,7 +32,7 @@ export function MarketRateTicker({ rates, href = '/market-rates' }: MarketRateTi
           className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amberwarm shrink-0 hover:underline"
         >
           <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
-          Live Mandi
+          {t('liveMandiBenchmarks')}
         </Link>
         <div className="flex-1 overflow-x-auto no-scrollbar overflow-y-hidden">
           <div className="animate-ticker items-center gap-6 whitespace-nowrap">
@@ -41,10 +43,10 @@ export function MarketRateTicker({ rates, href = '/market-rates' }: MarketRateTi
                   key={`${r.crop_type}-${r.grade}-${idx}`}
                   className="inline-flex items-center gap-1.5 text-xs font-medium"
                 >
-                  <span className="font-bold text-white">{r.crop_type}</span>
+                  <span className="font-bold text-white">{tCrop(r.crop_type)}</span>
                   <span className="text-[10px] text-meadow/75">({r.grade})</span>
                   <span className="font-mono font-bold tabular-nums text-amberwarm">
-                    {formatCurrency(Number(r.price_per_kg))}/kg
+                    {formatCurrency(Number(r.price_per_kg), locale)}{t('perKg')}
                   </span>
                   {chg !== 0 && (
                     <span
