@@ -3,8 +3,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useAuth, useLocale, useToast } from '@/context';
-import { grainSaleService, cropService } from '@/services';
-import { MarketRateOut, GrainOfferOut, GrainOfferIn, CropOut, GrainGrade, YieldEstimateOut } from '@/types';
+import { grainSaleService, cropService, warehouseService } from '@/services';
+import {
+  MarketRateOut,
+  GrainOfferOut,
+  GrainOfferIn,
+  CropOut,
+  GrainGrade,
+  YieldEstimateOut,
+  WarehousePublic,
+  WarehouseSlotPublic,
+  BookingOut,
+  BookSlotIn,
+} from '@/types';
 import {
   Card,
   Button,
@@ -43,6 +54,9 @@ import {
   Minus,
   Calculator,
   FileDown,
+  Warehouse,
+  Clock,
+  Sprout,
 } from 'lucide-react';
 
 export default function FarmerGrainSalesPage() {
@@ -131,6 +145,24 @@ export default function FarmerGrainSalesPage() {
   const [withdrawTarget, setWithdrawTarget] = useState<GrainOfferOut | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
 
+  // Harvest-Ready Crop Slot Booking State
+  const todayStr = new Date().toISOString().split('T')[0];
+  const [warehouses, setWarehouses] = useState<WarehousePublic[]>([]);
+  const [bookings, setBookings] = useState<BookingOut[]>([]);
+  const [markingReadyId, setMarkingReadyId] = useState<string | null>(null);
+  const [bookingCrop, setBookingCrop] = useState<CropOut | null>(null);
+  const [bookingSlots, setBookingSlots] = useState<WarehouseSlotPublic[]>([]);
+  const [loadingBookingSlots, setLoadingBookingSlots] = useState(false);
+  const [harvestWarehouseId, setHarvestWarehouseId] = useState('');
+  const [harvestSlotId, setHarvestSlotId] = useState('');
+  const [harvestQtyKg, setHarvestQtyKg] = useState<number>(1000);
+  const [harvestBookingDate, setHarvestBookingDate] = useState(todayStr);
+  const [harvestAddress, setHarvestAddress] = useState('');
+  const [harvestVehicle, setHarvestVehicle] = useState('');
+  const [harvestNotes, setHarvestNotes] = useState('');
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
+  const [bookingModalError, setBookingModalError] = useState<string | null>(null);
+
   const loadOffers = useCallback(async () => {
     setOffersLoading(true);
     try {
@@ -156,15 +188,23 @@ export default function FarmerGrainSalesPage() {
     setLoading(true);
     setError(null);
     try {
-      const [ratesRes, cropsRes] = await Promise.allSettled([
+      const [ratesRes, cropsRes, whRes, bookingsRes] = await Promise.allSettled([
         grainSaleService.getMarketRates(),
         cropService.getCrops(),
+        warehouseService.getWarehouses(),
+        warehouseService.getBookings(1, 50),
       ]);
       if (ratesRes.status === 'fulfilled' && ratesRes.value.data) {
         setMarketRates(safeArray(ratesRes.value.data));
       }
       if (cropsRes.status === 'fulfilled' && cropsRes.value.data) {
         setCrops(safeArray(cropsRes.value.data));
+      }
+      if (whRes.status === 'fulfilled' && whRes.value.data) {
+        setWarehouses(safeArray(whRes.value.data));
+      }
+      if (bookingsRes.status === 'fulfilled' && bookingsRes.value.data) {
+        setBookings(safeArray(bookingsRes.value.data));
       }
     } catch (err: unknown) {
       setError(parseApiError(err) || 'Unable to load market rates.');
@@ -321,6 +361,166 @@ export default function FarmerGrainSalesPage() {
     }
   };
 
+  const isCropHarvestReady = (crop: CropOut): boolean => {
+    if (crop.is_deleted || crop.lifecycle_status === 'sold' || crop.lifecycle_status === 'failed') {
+      return false;
+    }
+    return crop.status === 'Harvest' || crop.lifecycle_status === 'harvested';
+  };
+
+  const findActiveBookingForCrop = (crop: CropOut): BookingOut | undefined => {
+    return bookings.find(
+      (b) =>
+        (b.status === 'pending' || b.status === 'confirmed') &&
+        (b.crop_id === crop.id || (b.notes || '').includes(`[Crop:${crop.id}]`))
+    );
+  };
+
+  const loadSlotsForWarehouse = async (whId: string) => {
+    if (!whId) {
+      setBookingSlots([]);
+      setHarvestSlotId('');
+      return;
+    }
+    setLoadingBookingSlots(true);
+    try {
+      const res = await warehouseService.getSlots(whId);
+      const list = safeArray<WarehouseSlotPublic>(res.data).filter(
+        (s) =>
+          s.status !== 'closed' &&
+          s.status !== 'full' &&
+          s.available_bookings > 0 &&
+          (!s.slot_date || s.slot_date.slice(0, 10) >= todayStr)
+      );
+      setBookingSlots(list);
+      if (list.length > 0) {
+        setHarvestSlotId(list[0].id);
+        if (list[0].slot_date) {
+          setHarvestBookingDate(list[0].slot_date.slice(0, 10));
+        }
+      } else {
+        setHarvestSlotId('');
+      }
+    } catch {
+      setBookingSlots([]);
+      setHarvestSlotId('');
+    } finally {
+      setLoadingBookingSlots(false);
+    }
+  };
+
+  const handleMarkCropHarvestReady = async (crop: CropOut) => {
+    setMarkingReadyId(crop.id);
+    try {
+      await cropService.updateCrop(crop.id, {
+        status: 'Harvest',
+        lifecycle_status: 'harvested',
+        harvest_date: crop.harvest_date || todayStr,
+      });
+      showToast({
+        title: 'Crop Marked Harvest-Ready',
+        message: `${crop.crop_name || crop.crop_type} is now eligible for harvest slot booking.`,
+        variant: 'success',
+      });
+      await loadStaticData();
+    } catch (err: unknown) {
+      showToast({ title: 'Update Failed', message: parseApiError(err), variant: 'error' });
+    } finally {
+      setMarkingReadyId(null);
+    }
+  };
+
+  const openHarvestSlotModal = async (crop: CropOut) => {
+    if (!isCropHarvestReady(crop)) {
+      showToast({
+        title: 'Crop Not Ready',
+        message: 'Mark the crop as Harvest Ready before booking a collection slot.',
+        variant: 'warning',
+      });
+      return;
+    }
+    if (findActiveBookingForCrop(crop)) {
+      showToast({
+        title: 'Duplicate Booking Prevented',
+        message: 'This crop already has an active pending or confirmed slot booking.',
+        variant: 'warning',
+      });
+      return;
+    }
+    setBookingModalError(null);
+    setBookingCrop(crop);
+    setHarvestQtyKg(Math.max(100, Math.round((Number(crop.acres) || 1) * 500)));
+    setHarvestBookingDate(todayStr);
+    const defaultOrigin =
+      [profile?.village, profile?.district, profile?.state].filter(Boolean).join(', ') ||
+      profile?.address ||
+      'Farm Dispatch Point';
+    setHarvestAddress(defaultOrigin);
+    setHarvestVehicle('');
+    setHarvestNotes('');
+    const activeWh = warehouses.find((w) => w.status !== 'Full' && Number(w.available_capacity) > 0) || warehouses[0];
+    if (activeWh) {
+      setHarvestWarehouseId(activeWh.id);
+      await loadSlotsForWarehouse(activeWh.id);
+    } else {
+      setHarvestWarehouseId('');
+      setBookingSlots([]);
+    }
+  };
+
+  const handleConfirmHarvestSlot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bookingCrop) return;
+    setBookingModalError(null);
+
+    if (!harvestWarehouseId) {
+      setBookingModalError('Please select a warehouse hub.');
+      return;
+    }
+    const qty = Number(harvestQtyKg);
+    if (!Number.isFinite(qty) || qty <= 0 || qty > 10000000) {
+      setBookingModalError('Please enter a valid harvest quantity in kg.');
+      return;
+    }
+    if (!harvestBookingDate || harvestBookingDate < todayStr) {
+      setBookingModalError('Collection date cannot be in the past.');
+      return;
+    }
+    if (harvestAddress.trim().length < 4) {
+      setBookingModalError('Please enter a valid farm origin / dispatch address.');
+      return;
+    }
+
+    setBookingSubmitting(true);
+    try {
+      const cropTag = `[Crop:${bookingCrop.id}]`;
+      const combinedNotes = [cropTag, harvestNotes.trim()].filter(Boolean).join(' ');
+      const payload: BookSlotIn = {
+        warehouse_id: harvestWarehouseId,
+        warehouse_slot_id: harvestSlotId || undefined,
+        crop_id: bookingCrop.id,
+        grain_type: bookingCrop.crop_type,
+        quantity_kg: qty,
+        booking_date: harvestBookingDate,
+        delivery_address: harvestAddress.trim(),
+        vehicle_number: harvestVehicle.trim() ? harvestVehicle.trim().toUpperCase() : undefined,
+        notes: combinedNotes,
+      };
+      await warehouseService.bookSlot(payload);
+      showToast({
+        title: 'Harvest Slot Booked',
+        message: `${bookingCrop.crop_name || bookingCrop.crop_type} scheduled for ${harvestBookingDate}.`,
+        variant: 'success',
+      });
+      setBookingCrop(null);
+      await loadStaticData();
+    } catch (err: unknown) {
+      setBookingModalError(parseApiError(err));
+    } finally {
+      setBookingSubmitting(false);
+    }
+  };
+
   const filteredRates = useMemo(() => {
     const q = rateSearch.trim().toLowerCase();
     return marketRates.filter((r) => {
@@ -401,6 +601,108 @@ export default function FarmerGrainSalesPage() {
       {/* TAB 1: OFFERS */}
       {activeTab === 'offers' && (
         <div className="space-y-4 animate-fadeIn">
+          {/* Harvest-Ready Crops & Collection Slot Booking */}
+          <Card className="p-5 border-botanical-line space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display text-base font-bold text-forest flex items-center gap-2">
+                  <Sprout className="w-4 h-4 text-canopy" aria-hidden="true" />
+                  Harvest-Ready Crops &amp; Collection Slots
+                </h2>
+                <p className="text-xs text-botanical-muted">
+                  Mark mature crops as Harvest Ready to book a warehouse collection slot directly.
+                </p>
+              </div>
+              <Link href="/warehouses?tab=bookings" className="text-xs font-bold text-canopy hover:text-forest">
+                View All Bookings ({bookings.length}) →
+              </Link>
+            </div>
+
+            {crops.length === 0 ? (
+              <div className="p-4 rounded-xl bg-canvas border border-botanical-line text-xs text-botanical-muted flex items-center justify-between gap-3">
+                <span>No crops registered yet. Register a crop to track harvest readiness and book collection slots.</span>
+                <Link href="/crops">
+                  <Button variant="secondary" size="sm">Register Crop</Button>
+                </Link>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {crops.slice(0, 6).map((crop) => {
+                  const ready = isCropHarvestReady(crop);
+                  const activeBooking = findActiveBookingForCrop(crop);
+                  return (
+                    <div
+                      key={crop.id}
+                      className={`p-4 rounded-2xl border flex flex-col justify-between gap-3 ${
+                        ready ? 'bg-meadow/40 border-canopy/30' : 'bg-canvas/60 border-botanical-line'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={getCropAssetPath(crop.crop_type)}
+                            alt={crop.crop_type}
+                            className="w-10 h-10 rounded-xl object-cover border border-botanical-line shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold text-forest truncate">
+                              {crop.crop_name || tCrop(crop.crop_type)}
+                            </div>
+                            <div className="text-[11px] text-botanical-muted">
+                              {tCrop(crop.crop_type)} • {crop.acres} {t('acres')}
+                            </div>
+                          </div>
+                        </div>
+                        <Badge variant={ready ? 'success' : 'neutral'} size="sm">
+                          {ready ? 'Harvest Ready' : crop.status}
+                        </Badge>
+                      </div>
+
+                      {activeBooking ? (
+                        <div className="p-2.5 rounded-xl bg-white border border-canopy/25 text-[11px] space-y-1">
+                          <div className="flex items-center justify-between font-bold text-forest">
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="w-3.5 h-3.5 text-canopy" />
+                              {formatDate(activeBooking.booking_date, locale)}
+                            </span>
+                            <Badge variant={activeBooking.status === 'confirmed' ? 'success' : 'warning'} size="sm">
+                              {tStatus(activeBooking.status)}
+                            </Badge>
+                          </div>
+                          <div className="text-botanical-muted truncate">
+                            {activeBooking.warehouse?.name || 'Partner Warehouse'} • {formatNumber(activeBooking.quantity_kg, locale)} {t('kg')}
+                          </div>
+                        </div>
+                      ) : ready ? (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          className="w-full font-bold"
+                          leftIcon={<Calendar className="w-3.5 h-3.5" />}
+                          onClick={() => openHarvestSlotModal(crop)}
+                        >
+                          Book Harvest Slot
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="w-full"
+                          isLoading={markingReadyId === crop.id}
+                          onClick={() => handleMarkCropHarvestReady(crop)}
+                          leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-canopy" />}
+                        >
+                          Mark Harvest Ready
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
           {/* Yield & Revenue Estimator (Tech Spec §4.3) */}
           <Card className="p-5 bg-meadow/40 border-botanical-line">
             <form onSubmit={handleEstimateYield} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
@@ -1104,6 +1406,131 @@ export default function FarmerGrainSalesPage() {
               {t('confirm')}
             </Button>
           </div>
+        </Modal>
+      )}
+
+      {/* Harvest-Ready Crop Slot Booking Modal */}
+      {bookingCrop && (
+        <Modal
+          isOpen={!!bookingCrop}
+          onClose={() => !bookingSubmitting && setBookingCrop(null)}
+          closeOnBackdrop={false}
+          title={`Book Harvest Slot — ${bookingCrop.crop_name || tCrop(bookingCrop.crop_type)}`}
+          description={`${tCrop(bookingCrop.crop_type)} • ${bookingCrop.acres} ${t('acres')} • Harvest Ready`}
+        >
+          <form onSubmit={handleConfirmHarvestSlot} className="space-y-4">
+            {bookingModalError && (
+              <Alert variant="error" onDismiss={() => setBookingModalError(null)}>
+                {bookingModalError}
+              </Alert>
+            )}
+
+            <Select
+              label={t('storageHubs')}
+              value={harvestWarehouseId}
+              onChange={(e) => {
+                const whId = e.target.value;
+                setHarvestWarehouseId(whId);
+                loadSlotsForWarehouse(whId);
+              }}
+              required
+            >
+              <option value="">{t('selectWarehouse')}</option>
+              {warehouses.map((w) => (
+                <option key={w.id} value={w.id} disabled={w.status === 'Full' || Number(w.available_capacity) <= 0}>
+                  {w.name} ({formatNumber(w.available_capacity, locale)} {t('kg')} free)
+                </option>
+              ))}
+            </Select>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Collection Date"
+                type="date"
+                min={todayStr}
+                required
+                value={harvestBookingDate}
+                onChange={(e) => setHarvestBookingDate(e.target.value)}
+              />
+              {loadingBookingSlots ? (
+                <div className="space-y-1.5">
+                  <span className="text-xs font-bold text-forest block">Available Time Slots</span>
+                  <div className="h-10 rounded-xl bg-canvas animate-pulse border border-botanical-line" />
+                </div>
+              ) : bookingSlots.length > 0 ? (
+                <Select
+                  label="Available Time Slot"
+                  value={harvestSlotId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setHarvestSlotId(id);
+                    const picked = bookingSlots.find((s) => s.id === id);
+                    if (picked?.slot_date) {
+                      setHarvestBookingDate(picked.slot_date.slice(0, 10));
+                    }
+                  }}
+                >
+                  <option value="">Direct Warehouse Intake</option>
+                  {bookingSlots.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {formatDate(s.slot_date, locale)} • {s.slot_time || `${s.start_time} - ${s.end_time}`} ({s.available_weight_kg} kg left)
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <Input label="Intake Window" value="Direct Warehouse Intake" disabled />
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label={t('quantityKgLabel')}
+                type="number"
+                min="1"
+                max="10000000"
+                required
+                value={harvestQtyKg}
+                onChange={(e) => setHarvestQtyKg(Number(e.target.value))}
+              />
+              <Input
+                label="Vehicle Number (Optional)"
+                placeholder="e.g. AP21AB1234"
+                value={harvestVehicle}
+                onChange={(e) => setHarvestVehicle(e.target.value.toUpperCase())}
+              />
+            </div>
+
+            <Input
+              label="Farm Origin / Dispatch Address"
+              required
+              minLength={4}
+              value={harvestAddress}
+              onChange={(e) => setHarvestAddress(e.target.value)}
+            />
+
+            <Textarea
+              label={t('notesLabel')}
+              placeholder="Optional harvest / moisture notes..."
+              rows={2}
+              value={harvestNotes}
+              onChange={(e) => setHarvestNotes(e.target.value)}
+            />
+
+            <div className="flex justify-end gap-3 pt-3 border-t border-botanical-line">
+              <Button type="button" variant="outline" size="md" onClick={() => setBookingCrop(null)}>
+                {t('cancel')}
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                isLoading={bookingSubmitting}
+                leftIcon={<Warehouse className="w-4 h-4" />}
+              >
+                Confirm Harvest Slot
+              </Button>
+            </div>
+          </form>
         </Modal>
       )}
     </div>

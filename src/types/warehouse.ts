@@ -50,6 +50,7 @@ export interface WarehouseSlotPublic extends SlotOut {}
 export interface BookSlotIn {
   warehouse_id: string;
   warehouse_slot_id?: string | null;
+  crop_id?: string | null;
   grain_type: string;
   quantity_kg: number | string;
   booking_date: string;
@@ -66,6 +67,7 @@ export interface BookSlotOut {
 
 export interface BookingOut {
   id: string;
+  crop_id?: string | null;
   grain_type: string;
   quantity_kg: number;
   booking_date: string;

@@ -19,7 +19,7 @@ import {
 import { formatCurrency, formatDateTime, parseApiError, safeArray } from '@/lib/utils';
 import { useDelayedLoading } from '@/lib/useDelayedLoading';
 import { downloadTransactionReceiptPdf } from '@/lib/invoicePdf';
-import { ReceiptText, ArrowDownLeft, ArrowUpRight, RefreshCw, Search, FileDown } from 'lucide-react';
+import { ReceiptText, ArrowDownLeft, ArrowUpRight, RefreshCw, Search, FileDown, Download } from 'lucide-react';
 
 export default function FarmerTransactionsPage() {
   const { profile } = useAuth();
@@ -92,6 +92,32 @@ export default function FarmerTransactionsPage() {
     .filter((t) => t.direction === 'debit')
     .reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
 
+  const handleExportCsv = () => {
+    if (visibleTransactions.length === 0) return;
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? '').replace(/\r?\n/g, ' ');
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const headers = ['Reference', 'Type', 'Description', 'Direction', 'Amount', 'Status', 'Date'];
+    const rows = visibleTransactions.map((txn) => [
+      txn.invoice_number || txn.transaction_id || txn.id,
+      txn.reference_type,
+      txn.description || txn.reference_type,
+      txn.direction,
+      txn.amount,
+      txn.status,
+      txn.created_at,
+    ]);
+    const csv = [headers.map(escapeCsv).join(','), ...rows.map((r) => r.map(escapeCsv).join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `AgriFlow_Transactions_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Top Header */}
@@ -106,15 +132,26 @@ export default function FarmerTransactionsPage() {
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="md"
-          onClick={fetchTransactions}
-          isLoading={loading}
-          leftIcon={<RefreshCw className="w-4 h-4" />}
-        >
-          {t('refresh')}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="md"
+            onClick={handleExportCsv}
+            disabled={visibleTransactions.length === 0}
+            leftIcon={<Download className="w-4 h-4" />}
+          >
+            CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="md"
+            onClick={fetchTransactions}
+            isLoading={loading}
+            leftIcon={<RefreshCw className="w-4 h-4" />}
+          >
+            {t('refresh')}
+          </Button>
+        </div>
       </div>
 
       {error && <Alert variant="error" onDismiss={() => setError(null)}>{error}</Alert>}
