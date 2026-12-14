@@ -122,7 +122,11 @@ export function FarmerHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
           title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
           className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-forest hover:bg-canvas border border-botanical-line transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy"
         >
-          {isDark ? <Sun className="w-4 h-4 text-amberwarm" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
+          {isDark ? (
+            <Sun key="sun" className="w-4 h-4 text-amberwarm animate-icon-morph" aria-hidden="true" />
+          ) : (
+            <Moon key="moon" className="w-4 h-4 animate-icon-morph" aria-hidden="true" />
+          )}
         </button>
 
         {/* Quick Register Crop */}
@@ -160,7 +164,7 @@ export function FarmerHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
           </button>
 
           {notifOpen && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-botanical-line shadow-xl z-40 overflow-hidden animate-scaleUp origin-top-right">
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-botanical-line shadow-xl z-40 overflow-hidden animate-reveal origin-top-right">
               <div className="px-4 py-3 border-b border-botanical-line bg-canvas/60 flex items-center justify-between">
                 <span className="text-xs font-extrabold text-forest uppercase tracking-wider">
                   {t('recentAlerts')} ({unreadCount})

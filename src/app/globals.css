@@ -134,6 +134,32 @@
   }
 }
 
+@keyframes iconMorph {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: scale(0.86) rotate(-10deg);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes revealDown {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0 round 12px);
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 12px);
+    transform: translateY(0);
+  }
+}
+
 .animate-fadeIn {
   animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -144,6 +170,29 @@
 
 .animate-scaleUp {
   animation: scaleUp 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-icon-morph {
+  animation: iconMorph 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-reveal {
+  animation: revealDown 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Natural grid-row expand/collapse without abrupt height jumps */
+.expand-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+.expand-grid[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.expand-grid > div {
+  overflow: hidden;
 }
 
 @keyframes tickerScroll {
@@ -173,11 +222,16 @@
   .animate-fadeIn,
   .animate-slideIn,
   .animate-scaleUp,
+  .animate-icon-morph,
+  .animate-reveal,
   .animate-pulse,
   .animate-spin,
   .animate-ticker {
     animation: none !important;
     transition-duration: 0.01ms !important;
+  }
+  .expand-grid {
+    transition: none !important;
   }
 }
 
