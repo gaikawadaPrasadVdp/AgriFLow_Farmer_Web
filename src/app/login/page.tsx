@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useAuth, useLocale, LocaleCode } from '@/context';
 import { Card, Input, Button, Alert, Modal } from '@/components/ui';
-import { Phone, Lock, LogIn, ArrowRight, ShieldCheck, UserPlus, MapPin, HelpCircle, PhoneCall, ExternalLink } from 'lucide-react';
+import { Phone, Lock, LogIn, ArrowRight, ShieldCheck, MapPin, HelpCircle, PhoneCall, ExternalLink } from 'lucide-react';
 import { normalizeIndianPhone, parseApiError } from '@/lib/utils';
 import { validateIndianMobileMessage } from '@/lib/validations';
 
@@ -100,17 +100,6 @@ function FarmerLoginForm() {
               </button>
             ))}
           </div>
-
-          <Link href="/register" className="hidden sm:inline-flex">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-meadow hover:text-white hover:bg-forest-soft"
-              rightIcon={<UserPlus className="w-4 h-4" />}
-            >
-              Register Farm
-            </Button>
-          </Link>
         </div>
       </div>
 
@@ -261,23 +250,13 @@ function FarmerLoginForm() {
                   <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                   No credentials? Get access
                 </button>
-                <Link href="/register" className="font-bold text-forest hover:underline">
-                  Self-register →
-                </Link>
               </div>
               <div className="flex items-center gap-2 text-[11px] text-botanical-muted">
                 <ShieldCheck className="w-4 h-4 text-canopy shrink-0" />
-                <span>Dedicated portal for Farmers. Regional Office staff use the Admin portal.</span>
+                <span>Dedicated portal for Farmers. Accounts are created by your regional Admin office.</span>
               </div>
             </div>
           </Card>
-
-          <p className="text-center text-xs text-meadow/80 mt-5">
-            New to Sri Siva Sai Seeds?{' '}
-            <Link href="/register" className="font-bold text-amberwarm hover:underline underline-offset-4">
-              Register your farm
-            </Link>
-          </p>
         </div>
       </div>
 
@@ -323,12 +302,7 @@ function FarmerLoginForm() {
             </div>
           </a>
 
-          <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
-            <Link href="/register" className="flex-1" onClick={() => setShowGetAccess(false)}>
-              <Button variant="primary" size="md" className="w-full" leftIcon={<UserPlus className="w-4 h-4" />}>
-                {t('registerFarm')}
-              </Button>
-            </Link>
+          <div className="pt-2 flex justify-end gap-2.5">
             <Button variant="outline" size="md" onClick={() => setShowGetAccess(false)}>
               {t('close')}
             </Button>

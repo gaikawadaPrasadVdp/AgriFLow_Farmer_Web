@@ -4,6 +4,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { PublicNavbar, PublicFooter } from '@/components/layout';
 import { Card, Badge, Input, Select, Button, Alert, CardSkeleton, PaginationBar } from '@/components/ui';
+import { useLocale } from '@/context';
 import { publicService } from '@/services';
 import { SeedPublic } from '@/types';
 import { formatCurrency } from '@/lib/utils';
@@ -11,6 +12,7 @@ import { useDelayedLoading } from '@/lib/useDelayedLoading';
 import { Package, Search, RefreshCw, CheckCircle2, ShoppingCart } from 'lucide-react';
 
 export default function SeedsCatalogPage() {
+  const { t, locale } = useLocale();
   const [seeds, setSeeds] = useState<SeedPublic[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const showSkeleton = useDelayedLoading(loading && seeds.length === 0, 300);
@@ -29,7 +31,7 @@ export default function SeedsCatalogPage() {
         setSeeds(res.data);
       }
     } catch (err) {
-      setError('Unable to fetch seed catalog from backend.');
+      setError(t('seedsPublicLoadError'));
     } finally {
       setLoading(false);
     }
@@ -66,13 +68,13 @@ export default function SeedsCatalogPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amberwarm/15 border border-amberwarm/30 text-amberwarm text-xs font-semibold">
             <Package className="w-3.5 h-3.5" />
-            <span>Sri Siva Sai Seeds Certified Catalog</span>
+            <span>{t('seedsPublicBadge')}</span>
           </div>
           <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight">
-            Certified High-Yield Hybrid Seeds
+            {t('seedsPublicTitle')}
           </h1>
           <p className="text-meadow/80 text-sm sm:text-base max-w-2xl">
-            Genetically pure, laboratory-tested hybrid seeds for cotton, maize, paddy, pulses, and oilseeds with guaranteed germination rates.
+            {t('seedsPublicSubtitle')}
           </p>
         </div>
       </section>
@@ -86,7 +88,7 @@ export default function SeedsCatalogPage() {
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-botanical-line shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
             <div className="w-full md:w-80">
               <Input
-                placeholder="Search seed name or variety..."
+                placeholder={t('seedsPublicSearchPlaceholder')}
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 leftIcon={<Search className="w-4 h-4" />}
@@ -99,8 +101,8 @@ export default function SeedsCatalogPage() {
                   value={filterActive}
                   onChange={(e) => { setFilterActive(e.target.value); setPage(1); }}
                 >
-                  <option value="all">All Seeds</option>
-                  <option value="instock">In Stock Only</option>
+                  <option value="all">{t('seedsPublicAll')}</option>
+                  <option value="instock">{t('seedsPublicInStock')}</option>
                 </Select>
               </div>
 
@@ -111,7 +113,7 @@ export default function SeedsCatalogPage() {
                 isLoading={loading}
                 leftIcon={<RefreshCw className="w-4 h-4" />}
               >
-                Refresh
+                {t('refresh')}
               </Button>
             </div>
           </div>
@@ -126,12 +128,12 @@ export default function SeedsCatalogPage() {
           ) : filteredSeeds.length === 0 ? (
             <div className="bg-white p-12 text-center rounded-2xl border border-botanical-line space-y-3">
               <Package className="w-12 h-12 text-botanical-faint mx-auto" />
-              <h3 className="text-lg font-bold text-forest">No Seeds Found</h3>
+              <h3 className="text-lg font-bold text-forest">{t('seedsPublicNoResults')}</h3>
               <p className="text-sm text-botanical-muted">
-                Try searching for another seed name or clearing your search.
+                {t('seedsPublicNoResultsDesc')}
               </p>
               <Button variant="ghost" size="sm" onClick={() => setSearch('')}>
-                Reset Search
+                {t('seedsPublicReset')}
               </Button>
             </div>
           ) : (
@@ -148,30 +150,29 @@ export default function SeedsCatalogPage() {
                           <Package className="w-6 h-6" />
                         </div>
                         <Badge variant={inStock ? 'success' : 'neutral'} size="sm">
-                          {inStock ? `In Stock: ${seed.stock_kg} kg` : 'Out of Stock'}
+                          {inStock ? t('seedsPublicInStockBadge', { qty: seed.stock_kg }) : t('seedsPublicOutOfStock')}
                         </Badge>
                       </div>
 
                       <div>
                         <h3 className="font-display text-xl font-bold text-forest">{seed.name}</h3>
                         <p className="text-xs font-semibold text-canopy uppercase tracking-wide mt-0.5">
-                          Variety: {seed.variety}
+                          {t('seedsPublicVariety', { variety: seed.variety })}
                         </p>
                       </div>
 
                       <p className="text-sm text-botanical-muted line-clamp-3 leading-relaxed">
-                        {seed.description ||
-                          'Scientifically bred and conditioned for maximum germination rate, pest resistance, and abundant crop yield.'}
+                        {seed.description || t('seedsPublicDefaultDesc')}
                       </p>
 
                       <div className="space-y-1.5 pt-2 text-xs text-botanical-muted">
                         <div className="flex items-center gap-2">
                           <CheckCircle2 className="w-3.5 h-3.5 text-canopy shrink-0" />
-                          <span>Purity Tested &amp; Germination Certified</span>
+                          <span>{t('seedsPublicFeature1')}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <CheckCircle2 className="w-3.5 h-3.5 text-canopy shrink-0" />
-                          <span>Direct Warehouse Pickup or Delivery</span>
+                          <span>{t('seedsPublicFeature2')}</span>
                         </div>
                       </div>
                     </div>
@@ -179,17 +180,17 @@ export default function SeedsCatalogPage() {
                     <div className="pt-6 mt-6 border-t border-botanical-line flex items-center justify-between">
                       <div>
                         <span className="text-[11px] uppercase font-bold text-botanical-faint block tracking-wider">
-                          Subsidized Price
+                          {t('seedsPublicPriceLabel')}
                         </span>
                         <span className="font-mono text-2xl font-bold tabular-nums text-forest">
-                          {formatCurrency(seed.price_per_kg)}
-                          <span className="text-xs font-sans font-medium text-botanical-muted">/kg</span>
+                          {formatCurrency(seed.price_per_kg, locale)}
+                          <span className="text-xs font-sans font-medium text-botanical-muted">/{t('kg')}</span>
                         </span>
                       </div>
 
                       <Link href="/login">
                         <Button variant="primary" size="md" leftIcon={<ShoppingCart className="w-4 h-4" />}>
-                          Buy Seeds
+                          {t('seedsPublicBuyBtn')}
                         </Button>
                       </Link>
                     </div>

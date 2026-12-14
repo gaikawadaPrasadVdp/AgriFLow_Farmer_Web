@@ -304,9 +304,9 @@ export default function MarketRatesPage() {
                 Registered farmers can book warehouse slots or submit direct grain sale offers directly in the farmer portal.
               </p>
             </div>
-            <Link href="/register">
+            <Link href="/login">
               <Button variant="harvest" size="sm" className="shrink-0 font-bold">
-                Register as Farmer
+                Sign In to Farmer Portal
               </Button>
             </Link>
           </div>

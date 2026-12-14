@@ -1,10 +1,14 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
 import { PublicNavbar, PublicFooter } from '@/components/layout';
 import { Button } from '@/components/ui';
+import { useLocale } from '@/context';
 import { Sprout, ArrowLeft, LayoutDashboard, TrendingUp } from 'lucide-react';
 
 export default function NotFoundPage() {
+  const { t } = useLocale();
   return (
     <div className="flex flex-col min-h-screen bg-canvas">
       <PublicNavbar />
@@ -15,30 +19,30 @@ export default function NotFoundPage() {
           </div>
           <div className="space-y-2">
             <span className="inline-block font-mono text-xs font-bold uppercase tracking-widest text-canopy-deep bg-meadow px-3 py-1 rounded-full">
-              404 • Page Not Found
+              {t('notFoundBadge')}
             </span>
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-forest">
-              This field path does not exist
+              {t('notFoundTitle')}
             </h1>
             <p className="text-sm text-botanical-muted leading-relaxed">
-              The link you visited may have moved or been mistyped. Jump back to the homepage, live mandi prices, or your farmer dashboard.
+              {t('notFoundDesc')}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link href="/">
               <Button variant="outline" size="md" leftIcon={<ArrowLeft className="w-4 h-4" />}>
-                Public Home
+                {t('navPublicHome')}
               </Button>
             </Link>
             <Link href="/market-rates">
               <Button variant="secondary" size="md" leftIcon={<TrendingUp className="w-4 h-4" />}>
-                Mandi Rates
+                {t('navPublicRates')}
               </Button>
             </Link>
             <Link href="/dashboard">
               <Button variant="primary" size="md" leftIcon={<LayoutDashboard className="w-4 h-4" />}>
-                Farmer Portal
+                {t('farmerPortalBtn')}
               </Button>
             </Link>
           </div>

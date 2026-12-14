@@ -70,10 +70,10 @@ export function FarmerHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
             <h1 className="font-display text-lg sm:text-xl font-bold text-forest truncate">
               {t(getTimeGreetingKey())}, {firstName} 🌾
             </h1>
-            <Tooltip content="Your farmer account is verified for seed purchases and mandi trading">
+            <Tooltip content={t('verifiedFarmerTooltip')}>
               <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-bold bg-meadow text-canopy-deep px-2.5 py-0.5 rounded-full border border-botanical-line cursor-default">
                 <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                Verified Farmer
+                {t('verifiedFarmer')}
               </span>
             </Tooltip>
           </div>
@@ -84,7 +84,7 @@ export function FarmerHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
             {profile?.farm_name ? `${profile.farm_name} • ` : ''}
             {profile?.district
               ? `${profile.district}, ${profile.state || 'India'}`
-              : 'Sri Siva Sai Seeds Agricultural Network'}
+              : t('networkTagline')}
           </p>
         </div>
       </div>
@@ -163,7 +163,7 @@ export function FarmerHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
             <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-botanical-line shadow-xl z-40 overflow-hidden animate-scaleUp origin-top-right">
               <div className="px-4 py-3 border-b border-botanical-line bg-canvas/60 flex items-center justify-between">
                 <span className="text-xs font-extrabold text-forest uppercase tracking-wider">
-                  Recent Alerts ({unreadCount})
+                  {t('recentAlerts')} ({unreadCount})
                 </span>
                 {unreadCount > 0 && (
                   <button
@@ -172,7 +172,7 @@ export function FarmerHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
                     className="inline-flex items-center gap-1 text-[11px] font-bold text-canopy-deep hover:text-forest"
                   >
                     <CheckCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    Mark all read
+                    {t('markAllRead')}
                   </button>
                 )}
               </div>
@@ -180,7 +180,7 @@ export function FarmerHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
               <div className="max-h-72 overflow-y-auto divide-y divide-botanical-line">
                 {recentNotifications.length === 0 ? (
                   <div className="p-6 text-center text-xs text-botanical-muted">
-                    No notifications yet.
+                    {t('noNotificationsYet')}
                   </div>
                 ) : (
                   recentNotifications.map((n) => (
@@ -203,7 +203,7 @@ export function FarmerHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
                           onClick={() => markAsRead(n.id)}
                           className="shrink-0 text-[11px] font-bold text-canopy-deep hover:underline"
                         >
-                          Read
+                          {t('markRead')}
                         </button>
                       )}
                     </div>
@@ -217,7 +217,7 @@ export function FarmerHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
                   onClick={() => setNotifOpen(false)}
                   className="text-xs font-bold text-canopy-deep hover:text-forest"
                 >
-                  View all notifications →
+                  {t('viewAllNotifications')}
                 </Link>
               </div>
             </div>

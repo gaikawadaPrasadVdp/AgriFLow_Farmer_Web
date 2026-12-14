@@ -74,5 +74,14 @@
   "validationInvalidEmail": "कृपया सही ईमेल पता दर्ज करें।",
   "validationPositiveNumber": "मान 0 से अधिक होना चाहिए।",
   "networkError": "नेटवर्क त्रुटि। कृपया पुनः प्रयास करें।",
-  "unexpectedError": "एक अनपेक्षित त्रुटि हुई। कृपया पुनः प्रयास करें।"
+  "unexpectedError": "एक अनपेक्षित त्रुटि हुई। कृपया पुनः प्रयास करें।",
+  "verifiedFarmer": "सत्यापित किसान",
+  "verifiedFarmerTooltip": "बीज खरीद और मंडी व्यापार के लिए आपका किसान खाता सत्यापित है",
+  "networkTagline": "श्री शिव साईं सीड्स कृषि नेटवर्क",
+  "recentAlerts": "हालिया अलर्ट",
+  "markAllRead": "सभी पढ़े हुए चिह्नित करें",
+  "markRead": "पढ़ा",
+  "noNotificationsYet": "अभी तक कोई सूचना नहीं है।",
+  "viewAllNotifications": "सभी सूचनाएं देखें →",
+  "farmerFallbackName": "किसान"
 }

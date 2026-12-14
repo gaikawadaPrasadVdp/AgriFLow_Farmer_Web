@@ -32,6 +32,19 @@ export const farmerService = {
     return response.data;
   },
 
+  // Request Personal Info Change (Admin approval flow matching Farmer App)
+  requestPersonalChange: async (data: {
+    name?: string;
+    district?: string;
+    address?: string;
+  }): Promise<ApiResponse<Record<string, unknown>>> => {
+    const response = await apiClient.post<ApiResponse<Record<string, unknown>>>(
+      '/farmer/profile/personal-request',
+      data
+    );
+    return response.data;
+  },
+
   // Request Bank Change
   requestBankChange: async (data: BankChangeIn): Promise<ApiResponse<BankChangeOut>> => {
     const response = await apiClient.post<ApiResponse<BankChangeOut>>(

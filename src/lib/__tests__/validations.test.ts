@@ -74,12 +74,14 @@ describe('Zod form schemas', () => {
       }).success
     ).toBe(true);
 
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+
     expect(
       bookSlotSchema.safeParse({
         warehouse_id: 'wh-1',
         grain_type: 'Paddy',
         quantity_kg: 1200,
-        booking_date: '2026-12-10',
+        booking_date: tomorrow,
         delivery_address: 'Gudur Village Road',
         vehicle_number: 'AP21AB1234',
       }).success

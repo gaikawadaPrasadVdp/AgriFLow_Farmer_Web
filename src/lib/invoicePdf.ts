@@ -469,6 +469,7 @@ export interface TransactionStatementInput {
  */
 export function downloadTransactionStatementPdf(input: TransactionStatementInput) {
   const {
+    locale = 'en',
     farmerName = 'Registered Farmer',
     farmerCode,
     farmerPhone,
@@ -478,6 +479,96 @@ export function downloadTransactionStatementPdf(input: TransactionStatementInput
     totalSpent,
     transactions,
   } = input;
+
+  if (locale !== 'en' && typeof window !== 'undefined') {
+    const brand = translateKey(locale, 'brandName');
+    const title = translateKey(locale, 'financialLedger');
+    const subtitle = translateKey(locale, 'brandSub');
+    const timestamp = new Date().toLocaleString(getIntlLocale(locale));
+    const farmerLine = [farmerName, farmerCode ? `[${farmerCode}]` : '', farmerPhone ? `(+91 ${farmerPhone})` : '']
+      .filter(Boolean)
+      .join(' ');
+    const loc = [farmerVillage, farmerDistrict].filter(Boolean).join(', ');
+    const rowsHtml = transactions
+      .map((txn) => {
+        const d = txn.created_at ? txn.created_at.slice(0, 10) : '—';
+        const desc = escapeHtml((txn.description || txn.reference_type || 'entry').slice(0, 60));
+        const st = escapeHtml(translateStatus(locale, txn.status || 'completed'));
+        const sign = txn.direction === 'credit' ? '+' : '-';
+        const color = txn.direction === 'credit' ? '#1f5c42' : '#1c2a21';
+        return `<tr><td>${escapeHtml(d)}</td><td>${desc}</td><td>${st}</td><td style="text-align:right;font-weight:700;color:${color};">${sign}₹${Number(txn.amount || 0).toFixed(2)}</td></tr>`;
+      })
+      .join('');
+
+    const html = `<!doctype html>
+<html lang="${locale}">
+<head>
+<meta charset="utf-8" />
+<title>AgriFlow_Statement_${new Date().toISOString().slice(0, 10)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;700&family=Noto+Sans+Telugu:wght@400;700&family=Inter:wght@400;600;700&display=swap" />
+<style>
+  body { font-family: 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Inter', sans-serif; color: #1c2a21; margin: 0; padding: 32px; background: #fff; }
+  .header { background: #15302a; color: #fff; padding: 20px 24px; border-bottom: 4px solid #e39a3b; border-radius: 10px 10px 0 0; }
+  .header h1 { margin: 0; font-size: 22px; }
+  .header p { margin: 4px 0 0; font-size: 13px; opacity: .9; }
+  .card { border: 1px solid #e1e8d8; border-top: none; padding: 24px; border-radius: 0 0 10px 10px; }
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; background: #f3f6ec; border: 1px solid #e1e8d8; border-radius: 8px; padding: 14px; margin: 16px 0; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12.5px; }
+  th { background: #e9f0dd; color: #15302a; text-align: left; padding: 8px 10px; }
+  td { padding: 8px 10px; border-bottom: 1px solid #ebf0e4; }
+  @media print { body { padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>${escapeHtml(brand)}</h1>
+    <p>${escapeHtml(subtitle)}</p>
+  </div>
+  <div class="card">
+    <h2 style="margin:0 0 8px;font-size:17px;color:#15302a;">${escapeHtml(title)}</h2>
+    <div style="font-size:12.5px;color:#657268;line-height:1.6;">
+      <div><strong>${escapeHtml(translateKey(locale, 'fullNameLabel'))}:</strong> ${escapeHtml(farmerLine)}</div>
+      ${loc ? `<div>${escapeHtml(loc)}</div>` : ''}
+      <div>${escapeHtml(timestamp)}</div>
+    </div>
+    <div class="summary">
+      <div><strong>${escapeHtml(translateKey(locale, 'totalCredits'))}:</strong><br/>₹${totalEarned.toFixed(2)}</div>
+      <div><strong>${escapeHtml(translateKey(locale, 'totalDebits'))}:</strong><br/>₹${totalSpent.toFixed(2)}</div>
+      <div><strong>${escapeHtml(translateKey(locale, 'entriesLabel'))}:</strong><br/>${transactions.length}</div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>${escapeHtml(translateKey(locale, 'dateCol'))}</th>
+          <th>${escapeHtml(translateKey(locale, 'descriptionCol'))}</th>
+          <th>${escapeHtml(translateKey(locale, 'statusCol'))}</th>
+          <th style="text-align:right;">${escapeHtml(translateKey(locale, 'amountCol'))}</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  </div>
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 300); };</script>
+</body>
+</html>`;
+
+    const win = window.open('', '_blank', 'width=900,height=900');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    } else {
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `AgriFlow_Statement_${new Date().toISOString().slice(0, 10)}.html`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+    return;
+  }
 
   const doc = new jsPDF();
   const timestamp = new Date().toLocaleString('en-IN');

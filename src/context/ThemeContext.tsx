@@ -36,10 +36,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       applyThemeClass(saved);
       return;
     }
-    const prefersDark =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const initial: ThemeMode = prefersDark ? 'dark' : 'light';
+    const initial: ThemeMode = 'light';
     setThemeState(initial);
     applyThemeClass(initial);
   }, []);

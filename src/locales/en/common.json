@@ -74,5 +74,14 @@
   "validationInvalidEmail": "Please enter a valid email address.",
   "validationPositiveNumber": "Value must be greater than 0.",
   "networkError": "Network error. Please check your connection and try again.",
-  "unexpectedError": "An unexpected error occurred. Please try again."
+  "unexpectedError": "An unexpected error occurred. Please try again.",
+  "verifiedFarmer": "Verified Farmer",
+  "verifiedFarmerTooltip": "Your farmer account is verified for seed purchases and mandi trading",
+  "networkTagline": "Sri Siva Sai Seeds Agricultural Network",
+  "recentAlerts": "Recent Alerts",
+  "markAllRead": "Mark all read",
+  "markRead": "Read",
+  "noNotificationsYet": "No notifications yet.",
+  "viewAllNotifications": "View all notifications →",
+  "farmerFallbackName": "Farmer"
 }

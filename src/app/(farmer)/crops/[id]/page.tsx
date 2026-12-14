@@ -38,7 +38,7 @@ export default function CropDetailPage() {
   const cropId = params?.id || '';
   const initialTab = searchParams?.get('tab') === 'scanner' ? 'scanner' : 'visits';
 
-  const { locale } = useLocale();
+  const { locale, t, tCrop, tStatus } = useLocale();
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<'visits' | 'scanner'>(initialTab);
@@ -78,16 +78,16 @@ export default function CropDetailPage() {
         cropService.getInspections(cropId).catch(() => ({ data: [] as VisitOut[] })),
       ]);
       if (!foundCrop) {
-        setError('Crop record not found or you do not have access to it.');
+        setError(t('cropNotFound'));
       }
       setCrop(foundCrop);
       setInspections(safeArray(inspRes.data));
     } catch (err: unknown) {
-      setError(parseApiError(err) || 'Failed to load crop details.');
+      setError(parseApiError(err) || t('cropLoadError'));
     } finally {
       setLoading(false);
     }
-  }, [cropId]);
+  }, [cropId, t]);
 
   useEffect(() => {
     loadCropAndInspections();
@@ -99,12 +99,12 @@ export default function CropDetailPage() {
     if (!file) return;
 
     if (!ALLOWED_SCAN_TYPES.has(file.type)) {
-      setScanError('Please upload a JPEG, PNG, or WebP leaf/crop photo.');
+      setScanError(t('scanInvalidType'));
       e.target.value = '';
       return;
     }
     if (file.size > MAX_SCAN_BYTES) {
-      setScanError('Image size must be 5 MB or less.');
+      setScanError(t('scanMaxSize'));
       e.target.value = '';
       return;
     }
@@ -121,16 +121,16 @@ export default function CropDetailPage() {
     setScanSuccess(null);
 
     if (!scanFile) {
-      setScanError('Please select or capture a crop leaf image before submitting.');
+      setScanError(t('scanSelectPhoto'));
       return;
     }
 
     setScanning(true);
     try {
       const res = await cropService.scanCrop(cropId, scanFile, scanNotes);
-      const msg = res.message || 'Crop inspection scan submitted for agronomy review.';
+      const msg = res.message || t('scanSubmittedDefault');
       setScanSuccess(msg);
-      showToast({ title: 'Scan Submitted', message: msg, variant: 'success' });
+      showToast({ title: t('scanSubmittedTitle'), message: msg, variant: 'success' });
       setScanFile(null);
       if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
       setScanPreviewUrl(null);
@@ -149,7 +149,7 @@ export default function CropDetailPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <Link href="/crops">
           <Button variant="ghost" size="sm" leftIcon={<ArrowLeft className="w-4 h-4" />}>
-            Back to My Crops
+            {t('backToMyCrops')}
           </Button>
         </Link>
 
@@ -160,7 +160,7 @@ export default function CropDetailPage() {
           isLoading={loading}
           leftIcon={<RefreshCw className="w-4 h-4" />}
         >
-          Refresh
+          {t('refresh')}
         </Button>
       </div>
 
@@ -205,25 +205,25 @@ export default function CropDetailPage() {
                       }
                       size="sm"
                     >
-                      {crop.status}
+                      {tStatus(crop.status)}
                     </Badge>
                   </div>
                   <p className="text-xs text-botanical-muted mt-1">
-                    {crop.crop_type} • <strong className="font-mono text-forest">{crop.acres} Acres</strong> •{' '}
-                    Lifecycle: <span className="capitalize">{crop.lifecycle_status || 'growing'}</span>
+                    {tCrop(crop.crop_type)} • <strong className="font-mono text-forest">{crop.acres} {t('acres')}</strong> •{' '}
+                    {t('lifecycleLabel')}: <span className="capitalize">{tStatus(crop.lifecycle_status || 'growing')}</span>
                   </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-xs shrink-0">
                 <div className="px-3.5 py-2.5 rounded-xl bg-canvas border border-botanical-line">
-                  <span className="text-botanical-muted block">Sowing Date</span>
+                  <span className="text-botanical-muted block">{t('sowingDateLabel')}</span>
                   <span className="font-mono font-bold text-forest">{formatDate(crop.sowing_date, locale)}</span>
                 </div>
                 <div className="px-3.5 py-2.5 rounded-xl bg-canvas border border-botanical-line">
-                  <span className="text-botanical-muted block">Target Harvest</span>
+                  <span className="text-botanical-muted block">{t('targetHarvestLabel')}</span>
                   <span className="font-mono font-bold text-forest">
-                    {crop.harvest_date ? formatDate(crop.harvest_date, locale) : 'TBD'}
+                    {crop.harvest_date ? formatDate(crop.harvest_date, locale) : t('tbdLabel')}
                   </span>
                 </div>
               </div>
@@ -232,7 +232,7 @@ export default function CropDetailPage() {
             {crop.stage_progress_percent !== undefined && (
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs font-bold text-forest">
-                  <span>Growth Stage Progress</span>
+                  <span>{t('growthProgressLabel')}</span>
                   <span className="font-mono">{crop.stage_progress_percent}%</span>
                 </div>
                 <div className="w-full h-2 bg-canvas rounded-full overflow-hidden border border-botanical-line">
@@ -255,13 +255,13 @@ export default function CropDetailPage() {
             tabs={[
               {
                 id: 'visits',
-                label: 'Agronomy Visits & Scans',
+                label: t('tabAgronomyVisits'),
                 icon: <ClipboardList className="w-4 h-4" />,
                 badge: inspections.length,
               },
               {
                 id: 'scanner',
-                label: 'AI Leaf Disease Scanner',
+                label: t('tabLeafScanner'),
                 icon: <ScanLine className="w-4 h-4" />,
               },
             ]}
@@ -274,9 +274,9 @@ export default function CropDetailPage() {
               {inspections.length === 0 ? (
                 <Card className="p-10 text-center space-y-3">
                   <CalendarCheck className="w-11 h-11 text-canopy/40 mx-auto" />
-                  <h3 className="font-bold text-forest">No inspections or scans recorded yet</h3>
+                  <h3 className="font-bold text-forest">{t('noInspectionsTitle')}</h3>
                   <p className="text-xs text-botanical-muted max-w-sm mx-auto">
-                    Upload a leaf or crop photo in the AI Leaf Disease Scanner tab to request an agronomy check.
+                    {t('noInspectionsDesc')}
                   </p>
                   <Button
                     variant="primary"
@@ -284,7 +284,7 @@ export default function CropDetailPage() {
                     onClick={() => setActiveTab('scanner')}
                     leftIcon={<ScanLine className="w-4 h-4" />}
                   >
-                    Scan Crop Leaf
+                    {t('scanCropLeafBtn')}
                   </Button>
                 </Card>
               ) : (
@@ -297,10 +297,10 @@ export default function CropDetailPage() {
                           <div>
                             <div className="text-sm font-bold text-forest flex items-center gap-2">
                               <Sprout className="w-4 h-4 text-canopy" />
-                              Month {visit.visit_month || 1} Inspection
+                              {t('monthInspectionTitle', { month: visit.visit_month || 1 })}
                             </div>
                             <div className="text-xs text-botanical-muted font-mono mt-0.5">
-                              {visitDate ? formatDate(visitDate, locale) : 'Date pending'}
+                              {visitDate ? formatDate(visitDate, locale) : t('datePendingLabel')}
                             </div>
                           </div>
                           <Badge
@@ -313,7 +313,7 @@ export default function CropDetailPage() {
                             }
                             size="sm"
                           >
-                            {visit.status}
+                            {tStatus(visit.status)}
                           </Badge>
                         </div>
 
@@ -328,14 +328,14 @@ export default function CropDetailPage() {
 
                         {visit.diagnosis && (
                           <div className="p-3 rounded-xl bg-meadow/50 border border-canopy/20 text-xs">
-                            <span className="font-bold text-forest block">Diagnosis:</span>
+                            <span className="font-bold text-forest block">{t('diagnosisLabel')}</span>
                             <span className="text-botanical-ink">{visit.diagnosis}</span>
                           </div>
                         )}
 
                         {visit.recommendation && (
                           <div className="p-3 rounded-xl bg-harvest-50 border border-amberwarm/30 text-xs">
-                            <span className="font-bold text-forest block">Recommendation:</span>
+                            <span className="font-bold text-forest block">{t('recommendationLabel')}</span>
                             <span className="text-botanical-ink">{visit.recommendation}</span>
                           </div>
                         )}
@@ -358,10 +358,10 @@ export default function CropDetailPage() {
               <div className="space-y-1">
                 <h2 className="font-display text-lg font-bold text-forest flex items-center gap-2">
                   <Camera className="w-5 h-5 text-canopy" />
-                  Submit Leaf / Crop Health Scan
+                  {t('submitScanHeading')}
                 </h2>
                 <p className="text-xs text-botanical-muted">
-                  Upload a clear photo of leaves or affected crop sections (JPEG, PNG, or WebP, max 5 MB) for agronomy review.
+                  {t('submitScanDesc')}
                 </p>
               </div>
 
@@ -388,17 +388,17 @@ export default function CropDetailPage() {
                       />
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold text-canopy">
                         <Upload className="w-3.5 h-3.5" />
-                        Click to choose a different photo ({scanFile?.name})
+                        {t('chooseAnotherPhoto', { name: scanFile?.name || '' })}
                       </span>
                     </div>
                   ) : (
                     <div className="space-y-2 py-4">
                       <Camera className="w-10 h-10 text-canopy/60 mx-auto" />
                       <div className="text-sm font-bold text-forest">
-                        Click to upload leaf or crop photo
+                        {t('clickToUploadLeaf')}
                       </div>
                       <div className="text-xs text-botanical-muted">
-                        Supports JPEG, PNG, WebP up to 5 MB
+                        {t('leafFormatsHint')}
                       </div>
                     </div>
                   )}
@@ -411,8 +411,8 @@ export default function CropDetailPage() {
                 </label>
 
                 <Textarea
-                  label="Field Observations / Symptoms (Optional)"
-                  placeholder="e.g. Yellowing along leaf edges observed on north side..."
+                  label={t('fieldObservationsLabel')}
+                  placeholder={t('fieldObservationsPlaceholder')}
                   rows={3}
                   value={scanNotes}
                   onChange={(e) => setScanNotes(e.target.value)}
@@ -426,7 +426,7 @@ export default function CropDetailPage() {
                     isLoading={scanning}
                     leftIcon={<CheckCircle2 className="w-4 h-4" />}
                   >
-                    Submit Scan for Review
+                    {t('submitScanBtn')}
                   </Button>
                 </div>
               </form>

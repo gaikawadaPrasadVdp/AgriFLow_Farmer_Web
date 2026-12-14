@@ -74,5 +74,14 @@
   "validationInvalidEmail": "దయచేసి సరైన ఇమెయిల్ చిరునామా నమోదు చేయండి.",
   "validationPositiveNumber": "విలువ 0 కంటే ఎక్కువ ఉండాలి.",
   "networkError": "నెట్‌వర్క్ లోపం. దయచేసి మళ్లీ ప్రయత్నించండి.",
-  "unexpectedError": "అనుకోని లోపం సంభవించింది. దయచేసి మళ్లీ ప్రయత్నించండి."
+  "unexpectedError": "అనుకోని లోపం సంభవించింది. దయచేసి మళ్లీ ప్రయత్నించండి.",
+  "verifiedFarmer": "ధృవీకరించబడిన రైతు",
+  "verifiedFarmerTooltip": "విత్తన కొనుగోళ్లు మరియు మండి వ్యాపారం కోసం మీ రైతు ఖాతా ధృవీకరించబడింది",
+  "networkTagline": "శ్రీ శివ సాయి సీడ్స్ వ్యవసాయ నెట్‌వర్క్",
+  "recentAlerts": "ఇటీవలి హెచ్చరికలు",
+  "markAllRead": "అన్నీ చదివినట్లు గుర్తించు",
+  "markRead": "చదివాను",
+  "noNotificationsYet": "ఇంకా నోటిఫికేషన్లు లేవు.",
+  "viewAllNotifications": "అన్ని నోటిఫికేషన్లు చూడండి →",
+  "farmerFallbackName": "రైతు"
 }

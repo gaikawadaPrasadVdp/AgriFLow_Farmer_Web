@@ -18,8 +18,8 @@ export function PublicFooter() {
                 <Award className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="font-semibold text-white">100% Certified Seeds</h4>
-                <p className="text-xs text-meadow/70 mt-0.5">High-germination genetic purity guaranteed</p>
+                <h4 className="font-semibold text-white">{t('footerCertTitle')}</h4>
+                <p className="text-xs text-meadow/70 mt-0.5">{t('footerCertDesc')}</p>
               </div>
             </div>
 
@@ -28,8 +28,8 @@ export function PublicFooter() {
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="font-semibold text-white">Transparent Mandi Rates</h4>
-                <p className="text-xs text-meadow/70 mt-0.5">Live market rates updated daily without middlemen</p>
+                <h4 className="font-semibold text-white">{t('footerMandiTitle')}</h4>
+                <p className="text-xs text-meadow/70 mt-0.5">{t('footerMandiDesc')}</p>
               </div>
             </div>
 
@@ -38,8 +38,8 @@ export function PublicFooter() {
                 <HeartHandshake className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="font-semibold text-white">Dedicated Farmer Advisory</h4>
-                <p className="text-xs text-meadow/70 mt-0.5">Free field inspections and crop disease scanning</p>
+                <h4 className="font-semibold text-white">{t('footerAdvTitle')}</h4>
+                <p className="text-xs text-meadow/70 mt-0.5">{t('footerAdvDesc')}</p>
               </div>
             </div>
           </div>
@@ -90,11 +90,6 @@ export function PublicFooter() {
               <li>
                 <Link href="/login" className="hover:text-amberwarm transition-colors">
                   {t('signInHeading')}
-                </Link>
-              </li>
-              <li>
-                <Link href="/register" className="hover:text-amberwarm transition-colors">
-                  {t('registerFarm')}
                 </Link>
               </li>
               <li>
@@ -155,29 +150,29 @@ export function PublicFooter() {
 
           {/* Legal & Compliance */}
           <div>
-            <h5 className="text-sm font-bold uppercase tracking-wider text-white mb-4">Trust &amp; Legal</h5>
+            <h5 className="text-sm font-bold uppercase tracking-wider text-white mb-4">{t('footerTrustLegal')}</h5>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link href="/privacy" className="hover:text-amberwarm transition-colors">
-                  Privacy Policy
+                  {t('privacyPolicy')}
                 </Link>
               </li>
               <li>
                 <Link href="/terms" className="hover:text-amberwarm transition-colors">
-                  Terms &amp; Conditions
+                  {t('termsOfService')}
                 </Link>
               </li>
               <li>
                 <Link href="/help" className="hover:text-amberwarm transition-colors">
-                  Bank KYC Verification
+                  {t('footerKycVerify')}
                 </Link>
               </li>
               <li>
                 <div className="mt-4 p-3 rounded-xl bg-forest-soft border border-canopy/30 text-xs text-meadow/75">
-                  <span className="font-semibold text-white block mb-1">Backend Connectivity</span>
+                  <span className="font-semibold text-white block mb-1">{t('footerBackendConn')}</span>
                   <span className="text-canopy-light flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-canopy-light animate-pulse" />
-                    Live Production API
+                    {t('footerLiveApi')}
                   </span>
                 </div>
               </li>

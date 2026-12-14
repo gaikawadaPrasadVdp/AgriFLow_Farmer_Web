@@ -30,8 +30,9 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     const backendUrl = (
-      process.env.BACKEND_API_URL || "https://agriflow-backend-b0jn.onrender.com"
+      process.env.BACKEND_API_URL || "https://agriflow-backend-760e.onrender.com"
     ).replace(/\/+$/, "");
+    console.log("Backend URL:", backendUrl); 
     return [
       {
         source: "/api/v1/:path*",

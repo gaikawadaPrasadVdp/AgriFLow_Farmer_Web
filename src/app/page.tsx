@@ -92,17 +92,17 @@ export default function HomePage() {
 
               {/* Action Buttons */}
               <div className="flex flex-wrap items-center gap-4 pt-2">
-                <Link href="/register">
+                <Link href="/login">
                   <Button
                     variant="harvest"
                     size="lg"
                     rightIcon={<ArrowRight className="w-5 h-5" />}
                     className="shadow-lg shadow-amberwarm/20 font-bold"
                   >
-                    Register as Farmer
+                    {t('loginBtn')}
                   </Button>
                 </Link>
-                <Link href="/login">
+                <Link href="/seeds">
                   <Button
                     variant="outline"
                     size="lg"
@@ -445,17 +445,17 @@ export default function HomePage() {
             Ready to Accelerate Your Harvest &amp; Income?
           </h2>
           <p className="text-meadow/90 max-w-2xl mx-auto text-sm sm:text-base">
-            Create your free Farmer account in under 2 minutes with simple mobile OTP verification.
+            Farmer accounts are created and activated by your regional Sri Siva Sai Seeds Admin office. Sign in with your registered mobile number or contact us for onboarding.
           </p>
           <div className="flex flex-wrap justify-center gap-4 pt-2">
-            <Link href="/register">
+            <Link href="/contact">
               <Button
                 variant="harvest"
                 size="lg"
                 rightIcon={<ArrowRight className="w-5 h-5" />}
                 className="font-bold shadow-xl shadow-black/20"
               >
-                Create Free Farmer Account
+                Contact Office for Onboarding
               </Button>
             </Link>
             <Link href="/login">

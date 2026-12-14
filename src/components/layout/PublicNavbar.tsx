@@ -16,7 +16,6 @@ import {
   HelpCircle,
   LayoutDashboard,
   LogIn,
-  UserPlus,
   ArrowRight,
   Moon,
   Sun,
@@ -26,18 +25,18 @@ import { cn } from '@/lib/utils';
 export function PublicNavbar() {
   const pathname = usePathname();
   const { isAuthenticated, user } = useAuth();
-  const { locale, setLocale } = useLocale();
+  const { locale, setLocale, t } = useLocale();
   const { isDark, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinks = [
-    { name: 'Home', href: '/' },
-    { name: 'Market Rates', href: '/market-rates', icon: <TrendingUp className="w-4 h-4 text-canopy" /> },
-    { name: 'Seed Catalog', href: '/seeds', icon: <Package className="w-4 h-4 text-amberwarm" /> },
-    { name: 'Services', href: '/services' },
-    { name: 'About Us', href: '/about' },
-    { name: 'Contact', href: '/contact' },
-    { name: 'Help & FAQ', href: '/help' },
+    { name: t('navPublicHome'), href: '/' },
+    { name: t('navPublicRates'), href: '/market-rates', icon: <TrendingUp className="w-4 h-4 text-canopy" /> },
+    { name: t('navPublicSeeds'), href: '/seeds', icon: <Package className="w-4 h-4 text-amberwarm" /> },
+    { name: t('navPublicServices'), href: '/services' },
+    { name: t('navPublicAbout'), href: '/about' },
+    { name: t('navPublicContact'), href: '/contact' },
+    { name: t('navPublicHelp'), href: '/help' },
   ];
 
   return (
@@ -52,14 +51,14 @@ export function PublicNavbar() {
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="font-display text-lg font-bold tracking-tight text-forest whitespace-nowrap">
-                  Sri Siva Sai Seeds
+                  {t('brandName')}
                 </span>
                 <span className="hidden sm:inline-block text-[10px] uppercase font-bold tracking-wider bg-meadow text-canopy-deep px-1.5 py-0.5 rounded">
                   AgriFlow
                 </span>
               </div>
               <p className="text-[11px] text-botanical-muted font-medium tracking-wide truncate">
-                Farmer Network &amp; Seed Portal
+                {t('navTagline')}
               </p>
             </div>
           </Link>
@@ -124,19 +123,14 @@ export function PublicNavbar() {
                   leftIcon={<LayoutDashboard className="w-4 h-4" />}
                   rightIcon={<ArrowRight className="w-4 h-4" />}
                 >
-                  Portal ({user?.name?.split(' ')[0] || 'Dashboard'})
+                  {t('portalShort')} ({user?.name?.split(' ')[0] || t('navHome')})
                 </Button>
               </Link>
             ) : (
               <>
                 <Link href="/login">
-                  <Button variant="ghost" size="sm" leftIcon={<LogIn className="w-4 h-4" />}>
-                    Sign In
-                  </Button>
-                </Link>
-                <Link href="/register">
-                  <Button variant="primary" size="sm" leftIcon={<UserPlus className="w-4 h-4" />}>
-                    Register
+                  <Button variant="primary" size="sm" leftIcon={<LogIn className="w-4 h-4" />}>
+                    {t('signInShort')}
                   </Button>
                 </Link>
               </>
@@ -148,7 +142,7 @@ export function PublicNavbar() {
             {isAuthenticated && (
               <Link href="/dashboard">
                 <Button variant="primary" size="sm">
-                  Portal
+                  {t('portalShort')}
                 </Button>
               </Link>
             )}
@@ -222,19 +216,14 @@ export function PublicNavbar() {
             {isAuthenticated ? (
               <Link href="/dashboard" onClick={() => setMobileMenuOpen(false)}>
                 <Button variant="primary" size="lg" className="w-full" leftIcon={<LayoutDashboard className="w-5 h-5" />}>
-                  Go to Farmer Portal
+                  {t('goToPortalBtn')}
                 </Button>
               </Link>
             ) : (
               <>
                 <Link href="/login" onClick={() => setMobileMenuOpen(false)}>
-                  <Button variant="outline" size="lg" className="w-full" leftIcon={<LogIn className="w-5 h-5" />}>
-                    Farmer Sign In
-                  </Button>
-                </Link>
-                <Link href="/register" onClick={() => setMobileMenuOpen(false)}>
-                  <Button variant="primary" size="lg" className="w-full" leftIcon={<UserPlus className="w-5 h-5" />}>
-                    Register New Farmer
+                  <Button variant="primary" size="lg" className="w-full" leftIcon={<LogIn className="w-5 h-5" />}>
+                    {t('signInHeading')}
                   </Button>
                 </Link>
               </>
