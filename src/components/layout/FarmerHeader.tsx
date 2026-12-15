@@ -2,8 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useAuth, useLocale, useNotifications, useTheme, LocaleCode } from '@/context';
-import { Menu, Bell, PlusCircle, ShieldCheck, CheckCheck, UserCheck, Lock, LogOut, ChevronDown, Moon, Sun } from 'lucide-react';
+import { useAuth, useLocale, useNotifications, LocaleCode } from '@/context';
+import { Menu, Bell, PlusCircle, ShieldCheck, CheckCheck, UserCheck, Lock, LogOut, ChevronDown } from 'lucide-react';
 import { Button, Tooltip } from '@/components/ui';
 import { formatDateTime } from '@/lib/utils';
 
@@ -19,7 +19,6 @@ export function FarmerHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
   const { unreadCount, recentNotifications, refreshRecent, markAsRead, markAllAsRead } =
     useNotifications();
   const { locale, setLocale, t } = useLocale();
-  const { isDark, toggleTheme } = useTheme();
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -113,21 +112,6 @@ export function FarmerHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
             </button>
           ))}
         </div>
-
-        {/* Dark / Light Theme Toggle */}
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="p-2.5 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-forest hover:bg-canvas border border-botanical-line transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy"
-        >
-          {isDark ? (
-            <Sun key="sun" className="w-4 h-4 text-amberwarm animate-icon-morph" aria-hidden="true" />
-          ) : (
-            <Moon key="moon" className="w-4 h-4 animate-icon-morph" aria-hidden="true" />
-          )}
-        </button>
 
         {/* Quick Register Crop */}
         <Link href="/crops" className="hidden md:inline-flex">

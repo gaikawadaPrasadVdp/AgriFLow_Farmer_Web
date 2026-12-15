@@ -22,7 +22,6 @@ import {
   CheckCircle2,
   PhoneCall,
   Search,
-  ScanLine,
   Coins,
   MapPin,
 } from 'lucide-react';
@@ -273,15 +272,15 @@ export default function HomePage() {
 
             {/* Service 3 */}
             <Card className="hover:shadow-md transition-shadow">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center mb-5">
-                <ScanLine className="w-6 h-6" />
+              <div className="w-12 h-12 rounded-2xl bg-meadow text-canopy-deep flex items-center justify-center mb-5">
+                <Sprout className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-forest mb-2">AI Crop Health Scan</h3>
+              <h3 className="text-lg font-bold text-forest mb-2">Crop Lifecycle &amp; Visits</h3>
               <p className="text-sm text-botanical-muted mb-4 leading-relaxed">
-                Instant plant disease detection using mobile camera scans, backed by agronomist field visit scheduling and tailored fertilizer advice.
+                Track every field from sowing to harvest readiness with scheduled agronomist field visits and tailored cultivation guidance.
               </p>
-              <Link href="/services" className="text-sm font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1">
-                Health Diagnostics <ChevronRight className="w-4 h-4" />
+              <Link href="/services" className="text-sm font-semibold text-canopy hover:text-canopy-deep flex items-center gap-1">
+                Agronomy Advisory <ChevronRight className="w-4 h-4" />
               </Link>
             </Card>
 

@@ -17,7 +17,6 @@ import {
   TrendingUp,
   PlusCircle,
   ArrowRight,
-  ScanLine,
   Wind,
   Droplets,
   Receipt,
@@ -581,12 +580,7 @@ export default function FarmerDashboardPage() {
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-botanical-line flex items-center justify-between">
-                      <Link href={`/crops/${crop.id}?tab=scanner`}>
-                        <Button variant="secondary" size="sm" leftIcon={<ScanLine className="w-3.5 h-3.5" />}>
-                          {t('leafScanBtn')}
-                        </Button>
-                      </Link>
+                    <div className="pt-3 border-t border-botanical-line flex items-center justify-end">
                       <Link
                         href={`/crops/${crop.id}?tab=visits`}
                         className="text-xs font-bold text-canopy hover:text-forest flex items-center gap-1"

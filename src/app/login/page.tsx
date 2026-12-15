@@ -2,34 +2,84 @@
 
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth, useLocale, LocaleCode } from '@/context';
 import { Card, Input, Button, Alert, Modal } from '@/components/ui';
-import { Phone, Lock, LogIn, ArrowRight, ShieldCheck, MapPin, HelpCircle, PhoneCall, ExternalLink } from 'lucide-react';
+import {
+  Phone,
+  Lock,
+  LogIn,
+  ArrowRight,
+  ShieldCheck,
+  ShieldAlert,
+  MapPin,
+  HelpCircle,
+  PhoneCall,
+  ExternalLink,
+  LogOut,
+} from 'lucide-react';
 import { normalizeIndianPhone, parseApiError } from '@/lib/utils';
 import { validateIndianMobileMessage } from '@/lib/validations';
 
+const REMEMBER_PHONE_KEY = 'agriflow_remember_phone';
+const ADMIN_PORTAL_URL = (
+  process.env.NEXT_PUBLIC_ADMIN_WEB_URL || 'https://agri-f-low-admin-web.vercel.app'
+).replace(/\/+$/, '') + '/';
+
+function formatRoleLabel(role: string): string {
+  if (role === 'super_admin') return 'Super Admin';
+  if (role === 'manager') return 'Manager';
+  if (role === 'admin') return 'Admin';
+  return role.replace(/_/g, ' ');
+}
+
 function FarmerLoginForm() {
-  const { login } = useAuth();
+  const router = useRouter();
+  const { user, isAuthenticated, isLoading: authLoading, login, logout } = useAuth();
   const { locale, setLocale, t } = useLocale();
   const searchParams = useSearchParams();
 
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberPhone, setRememberPhone] = useState(false);
   const [phoneError, setPhoneError] = useState<string | undefined>();
   const [passwordError, setPasswordError] = useState<string | undefined>();
   const [loading, setLoading] = useState(false);
+  const [switchingAccount, setSwitchingAccount] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [unauthorizedRedirect, setUnauthorizedRedirect] = useState(false);
   const [showGetAccess, setShowGetAccess] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const savedPhone = localStorage.getItem(REMEMBER_PHONE_KEY);
+      if (savedPhone) {
+        setPhone(savedPhone);
+        setRememberPhone(true);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     if (searchParams?.get('session_expired') === 'true') {
       setSessionExpired(true);
     }
+    if (searchParams?.get('unauthorized') === 'admin_role') {
+      setUnauthorizedRedirect(true);
+    }
   }, [searchParams]);
 
+  useEffect(() => {
+    if (!authLoading && isAuthenticated && user?.role === 'farmer') {
+      router.replace('/dashboard');
+    }
+  }, [authLoading, isAuthenticated, user, router]);
+
   const validatePhone = (raw: string): string | undefined => {
+    if (raw.includes('@')) {
+      return 'Enter your registered 10-digit mobile number rather than email.';
+    }
     return validateIndianMobileMessage(raw) ?? undefined;
   };
 
@@ -42,6 +92,7 @@ function FarmerLoginForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setUnauthorizedRedirect(false);
 
     const pErr = validatePhone(phone);
     const pwErr = validatePassword(password);
@@ -52,6 +103,13 @@ function FarmerLoginForm() {
     const cleanPhone = normalizeIndianPhone(phone);
     setLoading(true);
     try {
+      if (typeof window !== 'undefined') {
+        if (rememberPhone) {
+          localStorage.setItem(REMEMBER_PHONE_KEY, cleanPhone);
+        } else {
+          localStorage.removeItem(REMEMBER_PHONE_KEY);
+        }
+      }
       await login({ phone: cleanPhone, password });
     } catch (err: unknown) {
       setError(parseApiError(err));
@@ -59,6 +117,21 @@ function FarmerLoginForm() {
       setLoading(false);
     }
   };
+
+  const handleSwitchAccount = async () => {
+    setSwitchingAccount(true);
+    setError(null);
+    setUnauthorizedRedirect(false);
+    try {
+      await logout();
+    } finally {
+      setSwitchingAccount(false);
+    }
+  };
+
+  const isStaffSession = Boolean(
+    !authLoading && isAuthenticated && user && user.role !== 'farmer'
+  );
 
   return (
     <div className="min-h-screen bg-forest text-white flex flex-col justify-between p-4 sm:p-6 lg:p-8 relative overflow-hidden">
@@ -156,106 +229,177 @@ function FarmerLoginForm() {
         {/* Right Sign In Card */}
         <div className="lg:col-span-6 max-w-md w-full mx-auto animate-scaleUp">
           <Card className="p-8 bg-white border-botanical-line shadow-2xl rounded-3xl">
-            <div className="text-center space-y-2 mb-6">
-              <div className="w-12 h-12 rounded-2xl bg-meadow text-forest flex items-center justify-center mx-auto mb-3">
-                <LogIn className="w-6 h-6" />
-              </div>
-              <h1 className="font-display text-2xl font-bold text-forest tracking-tight">
-                {t('signInHeading')}
-              </h1>
-              <p className="text-xs text-botanical-muted">
-                {t('signInSub')}
-              </p>
-            </div>
+            {isStaffSession && user ? (
+              <div className="space-y-5">
+                <div className="text-center space-y-2">
+                  <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center mx-auto mb-3">
+                    <ShieldAlert className="w-6 h-6" />
+                  </div>
+                  <span className="inline-flex items-center px-3 py-1 rounded-full bg-meadow text-forest text-xs font-bold uppercase tracking-wider">
+                    {formatRoleLabel(user.role)} Session Active
+                  </span>
+                  <h1 className="font-display text-2xl font-bold text-forest tracking-tight">
+                    Staff Account Authenticated
+                  </h1>
+                  <p className="text-xs text-botanical-muted">
+                    Signed in as <strong className="text-forest">{user.name || user.phone}</strong> ({user.phone}
+                    {user.email ? ` • ${user.email}` : ''})
+                  </p>
+                </div>
 
-            {sessionExpired && !error && (
-              <div className="mb-5">
-                <Alert variant="warning" onDismiss={() => setSessionExpired(false)}>
-                  {t('sessionExpiredMsg')}
+                <Alert variant={unauthorizedRedirect ? 'error' : 'warning'}>
+                  <strong>Farmer Portal Access Restricted (RBAC):</strong> Farmer pages
+                  (&#47;dashboard, &#47;crops, &#47;seed-store, &#47;grain-sales) are reserved strictly
+                  for <code className="font-mono font-bold">farmer</code> accounts. Please use the
+                  AgriFlow Admin &amp; Manager Portal for {formatRoleLabel(user.role)} operations.
                 </Alert>
-              </div>
-            )}
 
-            {error && (
-              <div className="mb-5">
-                <Alert variant="error" onDismiss={() => setError(null)}>
-                  {error}
-                </Alert>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} noValidate className="space-y-4">
-              <Input
-                label={t('mobileLabel')}
-                placeholder="e.g. 98765 43210 or +91 9876543210…"
-                type="tel"
-                inputMode="tel"
-                required
-                value={phone}
-                error={phoneError}
-                onChange={(e) => {
-                  setPhone(e.target.value);
-                  if (phoneError) setPhoneError(validatePhone(e.target.value));
-                }}
-                onBlur={() => setPhoneError(validatePhone(phone))}
-                leftIcon={<Phone className="w-4 h-4" />}
-                autoComplete="username tel"
-              />
-
-              <div className="space-y-1">
-                <Input
-                  label={t('passwordLabel')}
-                  placeholder="Enter your password…"
-                  type="password"
-                  required
-                  value={password}
-                  error={passwordError}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (passwordError) setPasswordError(validatePassword(e.target.value));
-                  }}
-                  onBlur={() => setPasswordError(validatePassword(password))}
-                  leftIcon={<Lock className="w-4 h-4" />}
-                  autoComplete="current-password"
-                />
-                <div className="flex justify-end pt-1">
-                  <Link
-                    href="/forgot-password"
-                    className="text-xs font-bold text-canopy hover:text-canopy-deep transition-colors"
+                <div className="space-y-3 pt-1">
+                  <a
+                    href={ADMIN_PORTAL_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block"
                   >
-                    {t('forgotPasswordLink')}
-                  </Link>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="lg"
+                      className="w-full font-bold shadow-lg shadow-forest/15"
+                      rightIcon={<ExternalLink className="w-4 h-4" />}
+                    >
+                      Open Admin Web Portal
+                    </Button>
+                  </a>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    className="w-full"
+                    isLoading={switchingAccount}
+                    onClick={handleSwitchAccount}
+                    leftIcon={<LogOut className="w-4 h-4" />}
+                  >
+                    Sign Out &amp; Switch to Farmer Account
+                  </Button>
                 </div>
               </div>
+            ) : (
+              <>
+                <div className="text-center space-y-2 mb-6">
+                  <div className="w-12 h-12 rounded-2xl bg-meadow text-forest flex items-center justify-center mx-auto mb-3">
+                    <LogIn className="w-6 h-6" />
+                  </div>
+                  <h1 className="font-display text-2xl font-bold text-forest tracking-tight">
+                    {t('signInHeading')}
+                  </h1>
+                  <p className="text-xs text-botanical-muted">
+                    {t('signInSub')}
+                  </p>
+                </div>
 
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                className="w-full font-bold shadow-lg shadow-forest/15"
-                isLoading={loading}
-                rightIcon={<ArrowRight className="w-4 h-4" />}
-              >
-                {t('loginBtn')}
-              </Button>
-            </form>
+                {sessionExpired && !error && (
+                  <div className="mb-5">
+                    <Alert variant="warning" onDismiss={() => setSessionExpired(false)}>
+                      {t('sessionExpiredMsg')}
+                    </Alert>
+                  </div>
+                )}
 
-            <div className="mt-5 pt-4 border-t border-botanical-line space-y-3">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setShowGetAccess(true)}
-                  className="inline-flex items-center gap-1.5 font-semibold text-canopy hover:text-canopy-deep transition-colors"
-                >
-                  <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                  No credentials? Get access
-                </button>
-              </div>
-              <div className="flex items-center gap-2 text-[11px] text-botanical-muted">
-                <ShieldCheck className="w-4 h-4 text-canopy shrink-0" />
-                <span>Dedicated portal for Farmers. Accounts are created by your regional Admin office.</span>
-              </div>
-            </div>
+                {error && (
+                  <div className="mb-5">
+                    <Alert variant="error" onDismiss={() => setError(null)}>
+                      {error}
+                    </Alert>
+                  </div>
+                )}
+
+                <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                  <Input
+                    label={t('mobileLabel')}
+                    placeholder="e.g. 98765 43210 or +91 9876543210…"
+                    type="tel"
+                    inputMode="tel"
+                    required
+                    value={phone}
+                    error={phoneError}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      if (phoneError) setPhoneError(validatePhone(e.target.value));
+                    }}
+                    onBlur={() => setPhoneError(validatePhone(phone))}
+                    leftIcon={<Phone className="w-4 h-4" />}
+                    autoComplete="username tel"
+                  />
+
+                  <div className="space-y-1">
+                    <Input
+                      label={t('passwordLabel')}
+                      placeholder="Enter your password…"
+                      type="password"
+                      required
+                      value={password}
+                      error={passwordError}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (passwordError) setPasswordError(validatePassword(e.target.value));
+                      }}
+                      onBlur={() => setPasswordError(validatePassword(password))}
+                      leftIcon={<Lock className="w-4 h-4" />}
+                      autoComplete="current-password"
+                    />
+                    <div className="flex items-center justify-between pt-1.5">
+                      <label className="inline-flex items-center gap-2 text-xs text-botanical-muted cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={rememberPhone}
+                          onChange={(e) => setRememberPhone(e.target.checked)}
+                          className="w-3.5 h-3.5 rounded border-botanical-line text-canopy focus:ring-canopy"
+                        />
+                        <span>Remember mobile</span>
+                      </label>
+                      <Link
+                        href="/forgot-password"
+                        className="text-xs font-bold text-canopy hover:text-canopy-deep transition-colors"
+                      >
+                        {t('forgotPasswordLink')}
+                      </Link>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    className="w-full font-bold shadow-lg shadow-forest/15"
+                    isLoading={loading}
+                    rightIcon={<ArrowRight className="w-4 h-4" />}
+                  >
+                    {t('loginBtn')}
+                  </Button>
+                </form>
+
+                <div className="mt-5 pt-4 border-t border-botanical-line space-y-3">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setShowGetAccess(true)}
+                      className="inline-flex items-center gap-1.5 font-semibold text-canopy hover:text-canopy-deep transition-colors"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      No credentials? Get access
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-botanical-muted">
+                    <ShieldCheck className="w-4 h-4 text-canopy shrink-0" />
+                    <span>
+                      Dedicated portal for Farmers. Accounts are created by your regional Admin office.
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
           </Card>
         </div>
       </div>

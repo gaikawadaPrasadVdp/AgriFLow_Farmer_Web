@@ -1,11 +1,16 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { AuthProvider, LocaleProvider, NotificationProvider, QueryProvider, ThemeProvider, ToastProvider } from '@/context';
+import { AuthProvider, LocaleProvider, NotificationProvider, QueryProvider, ToastProvider } from '@/context';
 
 export const metadata: Metadata = {
   title: 'Sri Siva Sai Seeds | AgriFlow Farmer Portal',
   description:
     'Trusted seeds and direct mandi trading for farmers: Live Mandi Rates, Certified Seed Ordering, Crop Tracking, Warehouse Slot Booking & Direct Bank Payouts.',
+  icons: {
+    icon: '/images/logo.png',
+    shortcut: '/images/logo.png',
+    apple: '/images/logo.png',
+  },
 };
 
 export default function RootLayout({
@@ -23,19 +28,17 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
         />
       </head>
-      <body className="min-h-screen bg-canvas text-botanical-ink antialiased flex flex-col font-sans transition-colors duration-200">
+      <body className="min-h-screen bg-canvas text-botanical-ink antialiased flex flex-col font-sans">
         <QueryProvider>
-          <ThemeProvider>
-            <LocaleProvider>
-              <ToastProvider>
-                <AuthProvider>
-                  <NotificationProvider>
-                    {children}
-                  </NotificationProvider>
-                </AuthProvider>
-              </ToastProvider>
-            </LocaleProvider>
-          </ThemeProvider>
+          <LocaleProvider>
+            <ToastProvider>
+              <AuthProvider>
+                <NotificationProvider>
+                  {children}
+                </NotificationProvider>
+              </AuthProvider>
+            </ToastProvider>
+          </LocaleProvider>
         </QueryProvider>
       </body>
     </html>

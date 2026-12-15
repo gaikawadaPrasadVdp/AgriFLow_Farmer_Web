@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useAuth, useLocale, useTheme, LocaleCode } from '@/context';
+import { useAuth, useLocale, LocaleCode } from '@/context';
 import { Button } from '@/components/ui';
 import {
   Sprout,
@@ -17,8 +17,7 @@ import {
   LayoutDashboard,
   LogIn,
   ArrowRight,
-  Moon,
-  Sun,
+  ShieldCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -26,7 +25,6 @@ export function PublicNavbar() {
   const pathname = usePathname();
   const { isAuthenticated, user } = useAuth();
   const { locale, setLocale, t } = useLocale();
-  const { isDark, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinks = [
@@ -88,14 +86,6 @@ export function PublicNavbar() {
 
           {/* Desktop Auth CTAs + Language Switcher */}
           <div className="hidden xl:flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="p-2 rounded-xl border border-botanical-line text-forest hover:bg-canvas transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy"
-            >
-              {isDark ? <Sun className="w-4 h-4 text-amberwarm" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
-            </button>
             <div
               role="group"
               aria-label="Language"
@@ -116,14 +106,22 @@ export function PublicNavbar() {
               ))}
             </div>
             {isAuthenticated ? (
-              <Link href="/dashboard">
+              <Link href={user?.role === 'farmer' ? '/dashboard' : '/login'}>
                 <Button
                   variant="primary"
                   size="sm"
-                  leftIcon={<LayoutDashboard className="w-4 h-4" />}
+                  leftIcon={
+                    user?.role === 'farmer' ? (
+                      <LayoutDashboard className="w-4 h-4" />
+                    ) : (
+                      <ShieldCheck className="w-4 h-4" />
+                    )
+                  }
                   rightIcon={<ArrowRight className="w-4 h-4" />}
                 >
-                  {t('portalShort')} ({user?.name?.split(' ')[0] || t('navHome')})
+                  {user?.role === 'farmer'
+                    ? `${t('portalShort')} (${user?.name?.split(' ')[0] || t('navHome')})`
+                    : `Staff (${user?.name?.split(' ')[0] || 'Account'})`}
                 </Button>
               </Link>
             ) : (
@@ -140,9 +138,9 @@ export function PublicNavbar() {
           {/* Mobile & Tablet/Laptop Menu Button */}
           <div className="flex xl:hidden items-center gap-2">
             {isAuthenticated && (
-              <Link href="/dashboard">
+              <Link href={user?.role === 'farmer' ? '/dashboard' : '/login'}>
                 <Button variant="primary" size="sm">
-                  {t('portalShort')}
+                  {user?.role === 'farmer' ? t('portalShort') : 'Staff'}
                 </Button>
               </Link>
             )}
@@ -202,21 +200,16 @@ export function PublicNavbar() {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="p-2 rounded-xl border border-botanical-line text-forest hover:bg-canvas transition-colors"
-            >
-              {isDark ? <Sun className="w-4 h-4 text-amberwarm" /> : <Moon className="w-4 h-4" />}
-            </button>
           </div>
 
           <div className="pt-3 border-t border-botanical-line flex flex-col gap-2.5">
             {isAuthenticated ? (
-              <Link href="/dashboard" onClick={() => setMobileMenuOpen(false)}>
+              <Link
+                href={user?.role === 'farmer' ? '/dashboard' : '/login'}
+                onClick={() => setMobileMenuOpen(false)}
+              >
                 <Button variant="primary" size="lg" className="w-full" leftIcon={<LayoutDashboard className="w-5 h-5" />}>
-                  {t('goToPortalBtn')}
+                  {user?.role === 'farmer' ? t('goToPortalBtn') : 'Staff Account & Admin Portal'}
                 </Button>
               </Link>
             ) : (

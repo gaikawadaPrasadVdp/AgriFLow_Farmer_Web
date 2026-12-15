@@ -18,14 +18,14 @@ interface NotificationContextType {
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isFarmer } = useAuth();
   const { showToast } = useToast();
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [recentNotifications, setRecentNotifications] = useState<NotificationOut[]>([]);
   const eventSourceRef = useRef<EventSource | null>(null);
 
   const refreshCount = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !isFarmer) return;
     try {
       const res = await notificationService.getUnreadCount();
       if (typeof res.data?.unread_count === 'number') {
@@ -34,10 +34,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     } catch {
       // ignore transient polling failure
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isFarmer]);
 
   const refreshRecent = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !isFarmer) return;
     try {
       const res = await notificationService.getNotifications(1, 5, 'all');
       if (Array.isArray(res.data)) {
@@ -46,10 +46,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     } catch {
       // ignore
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isFarmer]);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !isFarmer) {
       setUnreadCount(0);
       setRecentNotifications([]);
       if (eventSourceRef.current) {
@@ -123,7 +123,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         eventSourceRef.current = null;
       }
     };
-  }, [isAuthenticated, refreshCount, refreshRecent, showToast]);
+  }, [isAuthenticated, isFarmer, refreshCount, refreshRecent, showToast]);
 
   const markAsRead = async (id: string) => {
     try {

@@ -37,7 +37,6 @@ import {
 import {
   Trees,
   PlusCircle,
-  ScanLine,
   ArrowRight,
   RefreshCw,
   Search,
@@ -47,6 +46,7 @@ import {
   CheckCircle2,
   Calendar,
   MapPin,
+  Warehouse,
 } from 'lucide-react';
 
 const CROP_STAGE_ORDER: CropStage[] = ['Sowing', 'Growing', 'Maturity', 'Harvest'];
@@ -105,7 +105,52 @@ export default function CropsPage() {
   const [editCrop, setEditCrop] = useState<CropOut | null>(null);
   const [editForm, setEditForm] = useState<CropUpdateIn>({});
   const [updatingCrop, setUpdatingCrop] = useState(false);
+  const [updatingStageCropId, setUpdatingStageCropId] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+
+  const isHarvestLocked = (crop: CropOut): boolean =>
+    crop.status === 'Harvest' || crop.lifecycle_status === 'harvested';
+
+  const handleStageStepClick = async (crop: CropOut, targetStage: CropStage) => {
+    if (crop.is_deleted || updatingStageCropId === crop.id) return;
+    if (crop.status === targetStage) return;
+
+    if (isHarvestLocked(crop) && targetStage !== 'Harvest') {
+      showToast({
+        title: 'Stage Locked',
+        message: 'Harvested crops cannot move back to Sowing, Growing, or Maturity.',
+        variant: 'warning',
+      });
+      return;
+    }
+
+    setUpdatingStageCropId(crop.id);
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const payload: CropUpdateIn = {
+        status: targetStage,
+        ...(targetStage === 'Harvest'
+          ? {
+              lifecycle_status: 'harvested',
+              harvest_date: crop.harvest_date || today,
+            }
+          : {}),
+      };
+      const res = await cropService.updateCrop(crop.id, payload);
+      if (res.data) {
+        const msg = `${res.data.crop_name || res.data.crop_type} moved to ${res.data.status}.`;
+        setSuccessMsg(msg);
+        showToast({ title: 'Growth Stage Updated', message: msg, variant: 'success' });
+        await fetchCrops();
+        invalidateDashboard();
+        invalidateCrops();
+      }
+    } catch (err: unknown) {
+      showToast({ title: 'Update Failed', message: parseApiError(err), variant: 'error' });
+    } finally {
+      setUpdatingStageCropId(null);
+    }
+  };
 
   // Close / Soft-Delete Crop State (Poka-Yoke)
   const [closeTarget, setCloseTarget] = useState<CropOut | null>(null);
@@ -131,14 +176,20 @@ export default function CropsPage() {
   const handleUpdateCrop = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editCrop) return;
+    if (isHarvestLocked(editCrop) && editForm.status && editForm.status !== 'Harvest') {
+      setEditError('Harvested crops cannot move back to Sowing, Growing, or Maturity.');
+      return;
+    }
     setEditError(null);
     setUpdatingCrop(true);
     try {
+      const today = new Date().toISOString().split('T')[0];
+      const movingToHarvest = editForm.status === 'Harvest';
       const payload: CropUpdateIn = {
         crop_name: editForm.crop_name?.trim() || null,
         status: editForm.status,
-        lifecycle_status: editForm.lifecycle_status,
-        harvest_date: editForm.harvest_date || null,
+        lifecycle_status: movingToHarvest ? 'harvested' : editForm.lifecycle_status,
+        harvest_date: editForm.harvest_date || (movingToHarvest ? today : null),
         notes: editForm.notes?.trim() || null,
         farmer_comment: editForm.farmer_comment?.trim() || null,
       };
@@ -635,14 +686,31 @@ export default function CropsPage() {
                     </Badge>
                   </div>
 
-                  {/* 4-Stage Visual Growth Stepper (matches crops_screen.dart) */}
+                  {/* Interactive 4-Stage Visual Growth Stepper (matches crops_screen.dart) */}
                   <div className="py-2 px-2 rounded-xl bg-canvas border border-botanical-line">
                     <div className="grid grid-cols-4 gap-1 items-center">
                       {CROP_STAGE_ORDER.map((stg, idx) => {
                         const completed = idx <= stageIdx;
                         const isCurrent = idx === stageIdx;
+                        const lockedStep = isHarvestLocked(crop) && stg !== 'Harvest';
+                        const isClickable = !crop.is_deleted && stg !== crop.status && updatingStageCropId !== crop.id;
                         return (
-                          <div key={stg} className="flex flex-col items-center text-center gap-1">
+                          <button
+                            key={stg}
+                            type="button"
+                            disabled={!isClickable && stg === crop.status || crop.is_deleted || updatingStageCropId === crop.id}
+                            onClick={() => handleStageStepClick(crop, stg)}
+                            title={
+                              lockedStep
+                                ? 'Harvested crops cannot revert to earlier stages'
+                                : isCurrent
+                                ? `Current stage: ${stg}`
+                                : `Set stage to ${stg}`
+                            }
+                            className={`flex flex-col items-center text-center gap-1 rounded-lg py-0.5 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-canopy ${
+                              lockedStep ? 'opacity-65 cursor-not-allowed' : isClickable ? 'cursor-pointer hover:opacity-90' : ''
+                            }`}
+                          >
                             <div className="flex items-center w-full">
                               <div className={`h-0.5 flex-1 ${idx === 0 ? 'bg-transparent' : completed ? 'bg-canopy' : 'bg-botanical-line'}`} />
                               <div
@@ -654,14 +722,18 @@ export default function CropsPage() {
                                     : 'bg-white border-2 border-botanical-line'
                                 }`}
                               >
-                                {completed && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                                {lockedStep ? (
+                                  <Lock className="w-2.5 h-2.5 text-white" aria-hidden="true" />
+                                ) : (
+                                  completed && <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                                )}
                               </div>
                               <div className={`h-0.5 flex-1 ${idx === 3 ? 'bg-transparent' : idx < stageIdx ? 'bg-canopy' : 'bg-botanical-line'}`} />
                             </div>
                             <span className={`text-[10px] font-bold leading-tight ${isCurrent ? 'text-forest' : completed ? 'text-canopy-deep' : 'text-botanical-faint'}`}>
                               {stg}
                             </span>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -777,12 +849,16 @@ export default function CropsPage() {
                     </div>
                   )}
 
-                  <div className="flex items-center justify-end gap-2">
-                    <Link href={`/crops/${crop.id}?tab=scanner`}>
-                      <Button variant="secondary" size="sm" leftIcon={<ScanLine className="w-3.5 h-3.5" />}>
-                        Scan
-                      </Button>
-                    </Link>
+                  <div className="flex items-center justify-between gap-2">
+                    {isHarvestLocked(crop) && !crop.is_deleted ? (
+                      <Link href={`/grain-sales?book_crop_id=${encodeURIComponent(crop.id)}`}>
+                        <Button variant="harvest" size="sm" leftIcon={<Warehouse className="w-3.5 h-3.5" />}>
+                          Book Harvest Slot
+                        </Button>
+                      </Link>
+                    ) : (
+                      <span />
+                    )}
 
                     <Link href={`/crops/${crop.id}?tab=visits`}>
                       <Button variant="primary" size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
@@ -1008,11 +1084,18 @@ export default function CropsPage() {
               <Select
                 label="Growth Stage"
                 value={editForm.status || 'Sowing'}
-                onChange={(e) => setEditForm({ ...editForm, status: e.target.value as CropStage })}
+                onChange={(e) => {
+                  const next = e.target.value as CropStage;
+                  setEditForm({
+                    ...editForm,
+                    status: next,
+                    ...(next === 'Harvest' ? { lifecycle_status: 'harvested' } : {}),
+                  });
+                }}
               >
-                <option value="Sowing">Sowing</option>
-                <option value="Growing">Growing</option>
-                <option value="Maturity">Maturity</option>
+                <option value="Sowing" disabled={isHarvestLocked(editCrop)}>Sowing</option>
+                <option value="Growing" disabled={isHarvestLocked(editCrop)}>Growing</option>
+                <option value="Maturity" disabled={isHarvestLocked(editCrop)}>Maturity</option>
                 <option value="Harvest">Harvest Ready</option>
               </Select>
 
@@ -1023,12 +1106,18 @@ export default function CropsPage() {
                   setEditForm({ ...editForm, lifecycle_status: e.target.value as CropStatus })
                 }
               >
-                <option value="growing">Growing</option>
+                <option value="growing" disabled={isHarvestLocked(editCrop)}>Growing</option>
                 <option value="harvested">Harvested</option>
                 <option value="sold">Sold</option>
                 <option value="failed">Failed</option>
               </Select>
             </div>
+            {isHarvestLocked(editCrop) && (
+              <p className="text-[11px] text-amber-700 font-semibold flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                Harvested crops are locked from reverting to Sowing, Growing, or Maturity.
+              </p>
+            )}
 
             <Input
               label="Target / Actual Harvest Date"

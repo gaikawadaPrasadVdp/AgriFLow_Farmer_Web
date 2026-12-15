@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   FarmerUser,
   FarmerProfileOut,
@@ -17,8 +18,9 @@ interface AuthContextType {
   user: FarmerUser | null;
   profile: FarmerProfileOut | null;
   isAuthenticated: boolean;
+  isFarmer: boolean;
   isLoading: boolean;
-  login: (credentials: FarmerLoginRequest) => Promise<void>;
+  login: (credentials: FarmerLoginRequest) => Promise<FarmerUser>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<FarmerProfileOut | null>;
   updateLocalProfile: (profile: Partial<FarmerProfileOut>) => void;
@@ -26,55 +28,51 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function dispatchProfileLocale(preferredLanguage?: string | null) {
+  if (
+    typeof window !== 'undefined' &&
+    (preferredLanguage === 'en' ||
+      preferredLanguage === 'te' ||
+      preferredLanguage === 'hi')
+  ) {
+    window.dispatchEvent(
+      new CustomEvent('agriflow:profile-locale-loaded', {
+        detail: { locale: preferredLanguage },
+      })
+    );
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<FarmerUser | null>(null);
   const [profile, setProfile] = useState<FarmerProfileOut | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Initialize session: verify active session via backend HttpOnly cookie
+  // Initialize session via BFF /auth/session (HttpOnly cookie-backed; issues CSRF cookie if absent)
   const initAuth = useCallback(async () => {
     setIsLoading(true);
     try {
-      // Verify if user is authenticated via backend (HttpOnly cookie handles it)
-      try {
-        const res = await farmerService.getProfile();
-        if (res.data) {
-          const farmerUser: FarmerUser = {
-            id: res.data.farmer_id,
-            name: res.data.name,
-            phone: res.data.phone,
-            email: res.data.email,
-            role: 'farmer',
-            status: (res.data.status as any) || 'active',
-            preferred_language: res.data.preferred_language,
-          };
-          setUser(farmerUser);
-          setProfile(res.data);
-          if (
-            typeof window !== 'undefined' &&
-            (res.data.preferred_language === 'en' ||
-              res.data.preferred_language === 'te' ||
-              res.data.preferred_language === 'hi')
-          ) {
-            window.dispatchEvent(
-              new CustomEvent('agriflow:profile-locale-loaded', {
-                detail: { locale: res.data.preferred_language },
-              })
-            );
-          }
-          return;
-        }
-      } catch (err: any) {
-        // If 401, session is invalid; clear any stale state
-        if (err.response?.status === 401) {
-          clearStoredAuth();
-          setUser(null);
-          setProfile(null);
-        }
+      const res = await authService.getSession();
+      const sessionData = res.data;
+      if (sessionData?.authenticated && sessionData.user) {
+        setUser(sessionData.user);
+        setProfile(sessionData.farmer_profile ?? null);
+        dispatchProfileLocale(
+          sessionData.farmer_profile?.preferred_language ||
+            sessionData.user.preferred_language
+        );
+        return;
       }
-    } catch (e) {
-      console.error('Auth initialization error:', e);
+
+      clearStoredAuth();
+      setUser(null);
+      setProfile(null);
+    } catch {
+      clearStoredAuth();
+      setUser(null);
+      setProfile(null);
     } finally {
       setIsLoading(false);
     }
@@ -84,38 +82,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initAuth();
   }, [initAuth]);
 
-  // Login handler
-  const login = async (credentials: FarmerLoginRequest) => {
+  // Unified login handler: authenticates via HttpOnly BFF session, authorizes farmers to portal
+  const login = async (credentials: FarmerLoginRequest): Promise<FarmerUser> => {
     setIsLoading(true);
     try {
-      const res = await authService.login(credentials);
+      const res = await authService.unifiedLogin(credentials);
       const data = res.data;
 
-      // Verify farmer role
-      if (!data.user || data.user.role !== 'farmer') {
-        throw new Error(
-          'Access Denied: This portal is exclusively for registered Farmers.'
-        );
+      if (!data?.user) {
+        throw new Error('Authentication failed: user details were not returned.');
       }
 
-      // Set user and profile in context (no localStorage)
-      const farmerUser: FarmerUser = data.user || {
-        id: data.farmer_profile?.farmer_id || '',
-        name: data.farmer_profile?.name || 'Farmer',
-        phone: credentials.phone,
-        email: data.farmer_profile?.email || null,
-        role: 'farmer',
-        status: 'active',
-      };
+      queryClient.clear();
+      setUser(data.user);
+      setProfile(data.farmer_profile ?? null);
+      dispatchProfileLocale(
+        data.farmer_profile?.preferred_language || data.user.preferred_language
+      );
 
-      setUser(farmerUser);
-      setProfile(data.farmer_profile || null);
+      if (data.user.role === 'farmer') {
+        router.push('/dashboard');
+      }
 
-      // Navigate after login
-      router.push('/dashboard');
-    } catch (err) {
-      console.error('Login error:', err);
-      throw err;
+      return data.user;
     } finally {
       setIsLoading(false);
     }
@@ -124,12 +113,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Logout handler
   const logout = async () => {
     try {
-      // Call logout endpoint; server should clear HttpOnly cookie
-      await authService.logout(); // no refresh token needed if cookie based
-    } catch (err) {
-      console.error('Logout error:', err);
+      await authService.logout();
+    } catch {
+      // Clear local session state even if network revoke fails
     } finally {
       clearStoredAuth();
+      queryClient.clear();
       setUser(null);
       setProfile(null);
       router.push('/login');
@@ -206,6 +195,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         profile,
         isAuthenticated: !!user,
+        isFarmer: user?.role === 'farmer',
         isLoading,
         login,
         logout,

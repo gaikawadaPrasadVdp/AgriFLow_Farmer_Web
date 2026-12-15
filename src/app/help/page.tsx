@@ -32,8 +32,8 @@ export default function HelpFaqPage() {
       a: 'Go to the "Profile & Bank KYC" page. Under the Bank Details card, click "Request Bank Account Change", enter your Bank Name, Account Number, and IFSC Code. Our verification team approves the change to ensure secure payouts.',
     },
     {
-      q: 'How does the AI Crop Health Scanner work?',
-      a: 'Open your registered crop details in the "My Crops" section. Click "AI Crop Disease Scan", take a clear photo of the affected leaf or crop section with your phone camera, and submit. The system provides an instant diagnostic report with recommended remedies.',
+      q: 'How do Crop Stages & Agronomy Visits work?',
+      a: 'Open your registered crop card in "My Crops" to advance stages (Sowing, Growing, Maturity, Harvest). Scheduled field visits by our agronomists and tailored recommendations appear directly inside each crop\'s details view.',
     },
   ];
 

@@ -61,6 +61,21 @@ const IRRIGATION_TYPE_OPTIONS = [
   'Canal',
   'Borewell',
 ];
+
+function normalizeDropdownOption(
+  raw: string | null | undefined,
+  options: string[]
+): string | null | undefined {
+  const val = raw?.trim();
+  if (!val) return val;
+  const lower = val.toLowerCase();
+  const exact = options.find((opt) => opt.toLowerCase() === lower);
+  if (exact) return exact;
+  const prefixMatch = options.find(
+    (opt) => opt.toLowerCase().startsWith(lower) || lower.startsWith(opt.toLowerCase().split(' ')[0])
+  );
+  return prefixMatch || val;
+}
 const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 const UPI_REGEX = /^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z0-9]{2,}$/;
 
@@ -171,8 +186,8 @@ export default function FarmerProfilePage() {
         pincode: profile.pincode,
         crop_address: profile.crop_address,
         acres_of_land: profile.acres_of_land,
-        soil_type: profile.soil_type,
-        irrigation_type: profile.irrigation_type,
+        soil_type: normalizeDropdownOption(profile.soil_type, SOIL_TYPE_OPTIONS),
+        irrigation_type: normalizeDropdownOption(profile.irrigation_type, IRRIGATION_TYPE_OPTIONS),
         primary_crop: profile.primary_crop,
         secondary_crop: profile.secondary_crop,
       });

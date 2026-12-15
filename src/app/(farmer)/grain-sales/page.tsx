@@ -171,6 +171,7 @@ export default function FarmerGrainSalesPage() {
   const [harvestNotes, setHarvestNotes] = useState('');
   const [bookingSubmitting, setBookingSubmitting] = useState(false);
   const [bookingModalError, setBookingModalError] = useState<string | null>(null);
+  const handledBookCropRef = React.useRef<string | null>(null);
 
   const loadOffers = useCallback(async () => {
     setOffersLoading(true);
@@ -260,6 +261,18 @@ export default function FarmerGrainSalesPage() {
       setIsOfferOpen(true);
     }
   }, [findBenchmarkRate]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || crops.length === 0 || warehouses.length === 0) return;
+    const bookCropId = new URLSearchParams(window.location.search).get('book_crop_id');
+    if (!bookCropId || handledBookCropRef.current === bookCropId) return;
+    const targetCrop = crops.find((c) => c.id === bookCropId);
+    if (targetCrop) {
+      handledBookCropRef.current = bookCropId;
+      void openHarvestSlotModal(targetCrop);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [crops, warehouses]);
 
   const cropOptions = useMemo(() => {
     const defaults = ['Cotton', 'Paddy', 'Maize', 'Groundnut', 'Wheat', 'Sugarcane', 'Pulses', 'Soybean', 'Turmeric'];

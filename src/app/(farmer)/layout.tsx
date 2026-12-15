@@ -38,11 +38,15 @@ export default function FarmerPortalLayout({
   const [drawerOffsetX, setDrawerOffsetX] = useState(0);
   const touchStartXRef = useRef<number | null>(null);
 
-  const isFarmer = !user?.role || user.role === 'farmer';
+  const isFarmer = user?.role === 'farmer';
 
   useEffect(() => {
-    if (!isLoading && (!isAuthenticated || !isFarmer)) {
-      router.replace('/login');
+    if (!isLoading) {
+      if (!isAuthenticated) {
+        router.replace('/login');
+      } else if (!isFarmer) {
+        router.replace('/login?unauthorized=admin_role');
+      }
     }
   }, [isLoading, isAuthenticated, isFarmer, router]);
 

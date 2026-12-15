@@ -219,7 +219,7 @@ test.describe('AgriFlow Farmer Portal — Full-Stack E2E Verification', () => {
     await page.reload();
     await expect(page.getByText('XXXX-XXXX-1098').first()).toBeVisible();
 
-    // 9. Notifications & Settings (Dark Mode + Sign Out)
+    // 9. Notifications & Settings (Light-Only Enforcement + Sign Out)
     await page.goto('/notifications');
     const markAllBtn = page.getByRole('button', { name: /Mark All as Read/i });
     if (await markAllBtn.isVisible()) {
@@ -227,9 +227,8 @@ test.describe('AgriFlow Farmer Portal — Full-Stack E2E Verification', () => {
     }
 
     await page.goto('/settings');
-    await page.getByRole('button', { name: 'Switch to Dark', exact: true }).click();
-    await expect(page.locator('html')).toHaveClass(/dark/);
-    await page.getByRole('button', { name: 'Switch to Light', exact: true }).click();
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+    await expect(page.getByRole('button', { name: /Switch to Dark|Switch to Light/i })).toHaveCount(0);
 
     // Sign out and verify protected route redirect
     await page.locator('aside').getByRole('button', { name: /Sign Out/i }).click();

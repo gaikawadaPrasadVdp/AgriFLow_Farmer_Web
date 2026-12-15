@@ -95,19 +95,26 @@ export interface FarmerLoginRequest {
 }
 
 export interface FarmerLoginResponse {
-  access_token: string;
-  refresh_token: string;
+  access_token?: string;
+  refresh_token?: string;
   token_type: string;
   expires_in: number;
   user: FarmerUser;
-  farmer_profile: FarmerProfileOut;
+  farmer_profile: FarmerProfileOut | null;
+}
+
+export interface AuthSessionResponse {
+  authenticated: boolean;
+  user: FarmerUser | null;
+  farmer_profile: FarmerProfileOut | null;
 }
 
 export interface FarmerTokenResponse {
-  access_token: string;
-  refresh_token: string;
-  token_type: string;
-  expires_in: number;
+  access_token?: string;
+  refresh_token?: string;
+  refreshed?: boolean;
+  token_type?: string;
+  expires_in?: number;
 }
 
 export interface RegisterRequest {

@@ -33,6 +33,27 @@ export function getCsrfToken(): string | null {
   return match ? decodeURIComponent(match.split('=')[1]) : null;
 }
 
+let csrfPromise: Promise<string | null> | null = null;
+
+export async function ensureCsrfToken(): Promise<string | null> {
+  const existing = getCsrfToken();
+  if (existing) return existing;
+  if (typeof window === 'undefined') return null;
+
+  if (!csrfPromise) {
+    csrfPromise = axios
+      .get<{ data?: { csrf_token?: string } }>(`${API_BASE_URL}/auth/csrf`, {
+        withCredentials: true,
+      })
+      .then((res) => getCsrfToken() || res.data?.data?.csrf_token || null)
+      .catch(() => getCsrfToken())
+      .finally(() => {
+        csrfPromise = null;
+      });
+  }
+  return csrfPromise;
+}
+
 export const clearStoredAuth = () => {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(LEGACY_TOKEN_KEY);
@@ -43,10 +64,13 @@ export const clearStoredAuth = () => {
 
 // Request Interceptor: rely on HttpOnly cookies + attach double-submit CSRF token on mutations
 apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
+  async (config: InternalAxiosRequestConfig) => {
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData && config.headers) {
+      delete config.headers['Content-Type'];
+    }
     const method = (config.method || 'get').toUpperCase();
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      const csrf = getCsrfToken();
+      const csrf = getCsrfToken() || (await ensureCsrfToken());
       if (csrf && config.headers) {
         config.headers['X-CSRF-Token'] = csrf;
       }
@@ -84,7 +108,9 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       if (
         originalRequest.url?.includes('/auth/login') ||
-        originalRequest.url?.includes('/auth/refresh')
+        originalRequest.url?.includes('/auth/refresh') ||
+        originalRequest.url?.includes('/auth/session') ||
+        originalRequest.url?.includes('/auth/csrf')
       ) {
         return Promise.reject(error);
       }
@@ -101,9 +127,9 @@ apiClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const csrf = getCsrfToken();
+        const csrf = getCsrfToken() || (await ensureCsrfToken());
         await axios.post(
-          `${API_BASE_URL}/farmer/auth/refresh`,
+          `${API_BASE_URL}/auth/refresh`,
           {},
           {
             withCredentials: true,

@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { PublicNavbar, PublicFooter } from '@/components/layout';
 import { Button, Card, Badge } from '@/components/ui';
-import { Package, Warehouse, ScanLine, Coins, ShieldCheck, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Package, Warehouse, Sprout, Coins, ShieldCheck, CheckCircle2, ArrowRight } from 'lucide-react';
 
 export default function ServicesPage() {
   const services = [
@@ -35,18 +35,18 @@ export default function ServicesPage() {
       cta: 'Book Storage Slot',
     },
     {
-      icon: <ScanLine className="w-8 h-8 text-blue-600" />,
-      title: 'AI Crop Health Diagnostics & Field Visits',
+      icon: <Sprout className="w-8 h-8 text-canopy-deep" />,
+      title: 'Crop Lifecycle Tracking & Agronomy Field Visits',
       description:
-        'Upload camera photos of affected leaves or stems to instantly detect pests and fungal diseases. Schedule agronomist on-field visits for comprehensive soil and fertilizer advisory.',
+        'Monitor standing crops across Sowing, Growing, Maturity, and Harvest milestones while our agronomists conduct scheduled on-field inspections and soil advisory.',
       features: [
-        'Instant mobile image disease classification',
-        'Treatment recommendations and pesticide dosages',
+        'Registered landholding & field acreage tracking',
+        'Stage milestone progression with harvest locking',
         'Scheduled agronomist physical farm inspection visits',
-        'Continuous crop growth stage monitoring',
+        'Direct transition from Harvest to grain slot booking',
       ],
       link: '/login',
-      cta: 'Access Crop Diagnostics',
+      cta: 'Track Your Crops',
     },
     {
       icon: <Coins className="w-8 h-8 text-emerald-600" />,

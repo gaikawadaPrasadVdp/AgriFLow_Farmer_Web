@@ -2,16 +2,15 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useAuth, useLocale, useTheme, useToast } from '@/context';
+import { useAuth, useLocale, useToast } from '@/context';
 import { authService, notificationService } from '@/services';
 import { Card, Button, Input, Alert, Badge, Select } from '@/components/ui';
 import { parseApiError } from '@/lib/utils';
 import { enableBrowserPushNotifications, getWebPushState } from '@/lib/fcm';
-import { Lock, ShieldCheck, KeyRound, CheckCircle2, Sun, Moon, BellRing, Globe, FileText, PhoneCall, ExternalLink } from 'lucide-react';
+import { Lock, ShieldCheck, KeyRound, CheckCircle2, BellRing, Globe, FileText, PhoneCall, ExternalLink } from 'lucide-react';
 
 export default function FarmerSettingsPage() {
   const { user, profile } = useAuth();
-  const { theme, setTheme } = useTheme();
   const { locale, setLocale, t } = useLocale();
   const { showToast } = useToast();
 
@@ -167,17 +166,17 @@ export default function FarmerSettingsPage() {
         </div>
       </Card>
 
-      {/* Appearance, Language & Push Notification Preferences */}
+      {/* Language & Push Notification Preferences */}
       <Card className="p-6 space-y-5">
         <div className="flex items-center justify-between border-b border-botanical-line pb-3">
           <div className="flex items-center gap-2">
             <BellRing className="w-5 h-5 text-canopy" aria-hidden="true" />
             <div>
               <h3 className="font-display font-bold text-forest text-sm">
-                {t('darkModeLabel')} &amp; {t('pushAlertsLabel')}
+                {t('preferredLanguageTitle')} &amp; {t('pushAlertsLabel')}
               </h3>
               <p className="text-xs text-botanical-muted">
-                Customize display theme, regional portal language, and real-time browser push alerts.
+                Choose your preferred portal language and real-time browser push alerts.
               </p>
             </div>
           </div>
@@ -186,41 +185,21 @@ export default function FarmerSettingsPage() {
           </Badge>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="p-4 rounded-xl bg-canvas border border-botanical-line flex items-center justify-between gap-3">
-            <div>
-              <span className="text-xs font-bold text-forest block">{t('darkModeLabel')}</span>
-              <span className="text-[11px] text-botanical-muted">
-                Current: {theme === 'dark' ? 'Botanical Dark' : 'Botanical Light'}
-              </span>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              leftIcon={theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            >
-              {theme === 'dark' ? 'Switch to Light' : 'Switch to Dark'}
-            </Button>
+        <div className="p-4 rounded-xl bg-canvas border border-botanical-line flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Globe className="w-4 h-4 text-canopy shrink-0" aria-hidden="true" />
+            <span className="text-xs font-bold text-forest">{t('preferredLanguageTitle')}</span>
           </div>
-
-          <div className="p-4 rounded-xl bg-canvas border border-botanical-line flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Globe className="w-4 h-4 text-canopy shrink-0" aria-hidden="true" />
-              <span className="text-xs font-bold text-forest">{t('preferredLanguageTitle')}</span>
-            </div>
-            <div className="w-36">
-              <Select
-                aria-label="Select portal language"
-                value={locale}
-                onChange={(e) => setLocale(e.target.value as 'en' | 'te' | 'hi')}
-              >
-                <option value="en">English</option>
-                <option value="te">తెలుగు (Telugu)</option>
-                <option value="hi">हिन्दी (Hindi)</option>
-              </Select>
-            </div>
+          <div className="w-44">
+            <Select
+              aria-label="Select portal language"
+              value={locale}
+              onChange={(e) => setLocale(e.target.value as 'en' | 'te' | 'hi')}
+            >
+              <option value="en">English</option>
+              <option value="te">తెలుగు (Telugu)</option>
+              <option value="hi">हिन्दी (Hindi)</option>
+            </Select>
           </div>
         </div>
 

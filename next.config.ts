@@ -28,18 +28,6 @@ const nextConfig: NextConfig = {
       { source: "/farmer/settings", destination: "/settings", permanent: false },
     ];
   },
-  async rewrites() {
-    const backendUrl = (
-      process.env.BACKEND_API_URL || "https://agriflow-backend-760e.onrender.com"
-    ).replace(/\/+$/, "");
-    console.log("Backend URL:", backendUrl); 
-    return [
-      {
-        source: "/api/v1/:path*",
-        destination: `${backendUrl}/api/v1/:path*`,
-      },
-    ];
-  },
 };
 
 export default nextConfig;

@@ -68,8 +68,8 @@ export default function AboutPage() {
                     <Leaf className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="font-bold text-forest text-sm">Sustainable Soil &amp; Crop Health</h4>
-                    <p className="text-xs text-botanical-muted mt-0.5">AI crop disease detection and tailored agronomist field visits.</p>
+                    <h4 className="font-bold text-forest text-sm">Sustainable Soil &amp; Crop Lifecycle Advisory</h4>
+                    <p className="text-xs text-botanical-muted mt-0.5">Seasonal growth tracking backed by scheduled agronomist field visits.</p>
                   </div>
                 </div>
               </div>

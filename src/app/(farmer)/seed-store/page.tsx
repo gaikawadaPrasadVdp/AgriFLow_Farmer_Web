@@ -283,8 +283,24 @@ export default function FarmerSeedsPage() {
 
       const res = await seedService.purchaseSeed(payload);
       if (res.data) {
-        setLastReceipt(res.data);
-        const msg = `${res.data.invoice_number} • ${res.data.quantity_kg} ${t('kg')} ${res.data.seed_name} (${formatCurrency(res.data.total_amount, locale)})`;
+        const receipt = res.data;
+        const boughtSeed = selectedSeed;
+        setLastReceipt(receipt);
+        setCardQuantities((prev) => ({ ...prev, [boughtSeed.id]: 1 }));
+        setInvoiceOrder({
+          id: receipt.order_id,
+          invoice_number: receipt.invoice_number,
+          quantity_kg: receipt.quantity_kg,
+          price_per_kg: receipt.price_per_kg,
+          total_amount: receipt.total_amount,
+          grade: receipt.grade || selectedGrade,
+          payment_status: receipt.payment_status,
+          pickup_date: receipt.pickup_date || payload.pickup_date || null,
+          warehouse_id: receipt.warehouse_id || payload.warehouse_id || null,
+          created_at: new Date().toISOString(),
+          seed: boughtSeed,
+        });
+        const msg = `${receipt.invoice_number} • ${receipt.quantity_kg} ${t('kg')} ${receipt.seed_name} (${formatCurrency(receipt.total_amount, locale)})`;
         setSuccessMsg(msg);
         showToast({ title: t('purchaseSuccessful'), message: msg, variant: 'success' });
         setSelectedSeed(null);
@@ -644,7 +660,9 @@ export default function FarmerSeedsPage() {
                           setSelectedSeed(seed);
                           setSelectedGrade('A');
                           setPurchaseQty(Math.min(effectiveMax || 1, Math.max(1, cardQty)));
-                          if (pickupHubs.length > 0) {
+                          if (filterWarehouseId && pickupHubs.some((w) => w.id === filterWarehouseId)) {
+                            setSelectedWarehouseId(filterWarehouseId);
+                          } else if (pickupHubs.length > 0) {
                             setSelectedWarehouseId(pickupHubs[0].id);
                           } else {
                             setSelectedWarehouseId('');

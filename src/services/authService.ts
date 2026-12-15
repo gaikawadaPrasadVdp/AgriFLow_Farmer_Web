@@ -1,6 +1,7 @@
 import { apiClient } from './apiClient';
 import {
   ApiResponse,
+  AuthSessionResponse,
   FarmerLoginRequest,
   FarmerLoginResponse,
   FarmerTokenResponse,
@@ -15,7 +16,16 @@ import {
 } from '@/types';
 
 export const authService = {
-  // Farmer Login
+  // Unified Login (authenticates farmer, manager, or super_admin via HttpOnly BFF session)
+  unifiedLogin: async (credentials: FarmerLoginRequest): Promise<ApiResponse<FarmerLoginResponse>> => {
+    const response = await apiClient.post<ApiResponse<FarmerLoginResponse>>(
+      '/auth/login',
+      credentials
+    );
+    return response.data;
+  },
+
+  // Strict Farmer-Only Login
   login: async (credentials: FarmerLoginRequest): Promise<ApiResponse<FarmerLoginResponse>> => {
     const response = await apiClient.post<ApiResponse<FarmerLoginResponse>>(
       '/farmer/auth/login',
@@ -24,16 +34,22 @@ export const authService = {
     return response.data;
   },
 
-  // Farmer Logout
-  logout: async (): Promise<ApiResponse<MessageResponse>> => {
-    const response = await apiClient.post<ApiResponse<MessageResponse>>('/farmer/auth/logout');
+  // Current HttpOnly BFF Session Check (also ensures CSRF cookie is initialized)
+  getSession: async (): Promise<ApiResponse<AuthSessionResponse>> => {
+    const response = await apiClient.get<ApiResponse<AuthSessionResponse>>('/auth/session');
     return response.data;
   },
 
-  // Refresh Token (cookie-backed)
+  // Logout (clears HttpOnly cookie session for any role)
+  logout: async (): Promise<ApiResponse<MessageResponse>> => {
+    const response = await apiClient.post<ApiResponse<MessageResponse>>('/auth/logout');
+    return response.data;
+  },
+
+  // Refresh Token (HttpOnly cookie-backed)
   refreshToken: async (): Promise<ApiResponse<FarmerTokenResponse>> => {
     const response = await apiClient.post<ApiResponse<FarmerTokenResponse>>(
-      '/farmer/auth/refresh',
+      '/auth/refresh',
       {}
     );
     return response.data;
