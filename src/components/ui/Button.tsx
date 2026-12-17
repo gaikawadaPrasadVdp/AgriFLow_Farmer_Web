@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'harvest';
+  variant?: 'primary' | 'secondary' | 'outline' | 'outlineDark' | 'ghost' | 'danger' | 'harvest';
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   leftIcon?: React.ReactNode;
@@ -38,6 +38,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         'bg-amberwarm hover:bg-harvest-500 text-forest font-bold shadow-sm hover:shadow-amberwarm/20 focus-visible:ring-amberwarm',
       outline:
         'border border-botanical-line hover:border-canopy/50 text-botanical-ink bg-white hover:bg-canvas focus-visible:ring-canopy',
+      outlineDark:
+        'border border-white/35 bg-transparent hover:bg-white/10 text-white hover:text-white focus-visible:ring-canopy-light',
       ghost:
         'text-botanical-muted hover:text-forest hover:bg-meadow/60 focus-visible:ring-canopy',
       danger:

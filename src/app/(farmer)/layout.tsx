@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth, useLocale } from '@/context';
 import { FarmerSidebar, FarmerHeader } from '@/components/layout';
 import { Breadcrumbs, BreadcrumbItem } from '@/components/ui';
-import { Sprout, LayoutDashboard, ShoppingBag, Trees, Coins, UserCheck } from 'lucide-react';
+import { LayoutDashboard, ShoppingBag, Trees, Coins, UserCheck } from 'lucide-react';
 
 function buildBreadcrumbs(pathname: string | null, t: (key: string) => string): BreadcrumbItem[] {
   if (!pathname || pathname === '/dashboard') return [];
@@ -86,9 +86,12 @@ export default function FarmerPortalLayout({
   if (isLoading) {
     return (
       <div className="min-h-screen bg-forest flex flex-col items-center justify-center p-6 text-white space-y-4">
-        <div className="w-16 h-16 rounded-3xl bg-canopy/25 border border-canopy-light/40 flex items-center justify-center text-canopy-light animate-pulse">
-          <Sprout className="w-8 h-8" aria-hidden="true" />
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/logo.png"
+          alt="Sri Siva Sai Seeds"
+          className="w-16 h-16 rounded-2xl object-cover bg-white p-1 border border-canopy/30"
+        />
         <div className="text-center space-y-1.5">
           <h3 className="font-display text-xl font-bold">{t('brandName')}</h3>
           <p className="text-xs text-meadow/75">Verifying farmer credentials &amp; session…</p>

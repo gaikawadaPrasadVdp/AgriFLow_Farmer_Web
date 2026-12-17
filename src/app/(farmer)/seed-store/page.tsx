@@ -27,7 +27,7 @@ import {
   SortableTh,
 } from '@/components/ui';
 import { formatCurrency, formatDate, parseApiError, safeArray } from '@/lib/utils';
-import { getCropAssetPath } from '@/lib/cropAssets';
+import { getCropAssetPath, resolveSafeAssetUrl } from '@/lib/cropAssets';
 import { downloadSeedInvoicePdf } from '@/lib/invoicePdf';
 import { useDelayedLoading } from '@/lib/useDelayedLoading';
 import { validateFutureOrTodayDateMessage } from '@/lib/validations';
@@ -566,7 +566,8 @@ export default function FarmerSeedsPage() {
                 const effectiveMax = getEffectiveMaxKg(seed);
                 const cardQty = Math.min(Math.max(1, cardQuantities[seed.id] ?? 1), Math.max(1, effectiveMax));
                 const pickupHubs = seed.warehouses && seed.warehouses.length > 0 ? seed.warehouses : warehouses;
-                const thumb = seed.image_url || getCropAssetPath(seed.crop_type || seed.name, true);
+                const fallbackThumb = getCropAssetPath(seed.crop_type || seed.name, true);
+                const thumb = resolveSafeAssetUrl(seed.image_url, seed.crop_type || seed.name, true);
                 return (
                   <Card key={seed.id} className="flex flex-col justify-between p-6">
                     <div className="space-y-4">
@@ -575,6 +576,11 @@ export default function FarmerSeedsPage() {
                         <img
                           src={thumb}
                           alt={seed.name}
+                          onError={(e) => {
+                            if (e.currentTarget.dataset.fallbackApplied === '1') return;
+                            e.currentTarget.dataset.fallbackApplied = '1';
+                            e.currentTarget.src = fallbackThumb;
+                          }}
                           className="w-20 h-20 rounded-2xl object-cover border border-botanical-line shrink-0 bg-canvas"
                         />
                         <div className="min-w-0 flex-1 space-y-1">

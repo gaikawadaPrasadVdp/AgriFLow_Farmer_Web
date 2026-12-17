@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { PublicNavbar, PublicFooter } from '@/components/layout';
 import { Button } from '@/components/ui';
 import { useLocale } from '@/context';
-import { Sprout, ArrowLeft, LayoutDashboard, TrendingUp } from 'lucide-react';
+import { ArrowLeft, LayoutDashboard, TrendingUp } from 'lucide-react';
 
 export default function NotFoundPage() {
   const { t } = useLocale();
@@ -14,9 +14,12 @@ export default function NotFoundPage() {
       <PublicNavbar />
       <main className="flex-1 flex items-center justify-center px-4 py-16">
         <div className="max-w-lg w-full bg-white rounded-3xl border border-botanical-line p-8 sm:p-10 text-center shadow-sm space-y-5">
-          <div className="w-16 h-16 rounded-2xl bg-meadow text-forest flex items-center justify-center mx-auto">
-            <Sprout className="w-8 h-8 text-canopy" aria-hidden="true" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/logo.png"
+            alt="Sri Siva Sai Seeds"
+            className="w-14 h-14 rounded-2xl object-cover bg-white p-0.5 border border-botanical-line mx-auto"
+          />
           <div className="space-y-2">
             <span className="inline-block font-mono text-xs font-bold uppercase tracking-widest text-canopy-deep bg-meadow px-3 py-1 rounded-full">
               {t('notFoundBadge')}

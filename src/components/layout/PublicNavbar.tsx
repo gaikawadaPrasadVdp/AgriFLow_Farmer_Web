@@ -6,14 +6,8 @@ import { usePathname } from 'next/navigation';
 import { useAuth, useLocale, LocaleCode } from '@/context';
 import { Button } from '@/components/ui';
 import {
-  Sprout,
   Menu,
   X,
-  TrendingUp,
-  Package,
-  Compass,
-  Phone,
-  HelpCircle,
   LayoutDashboard,
   LogIn,
   ArrowRight,
@@ -29,8 +23,8 @@ export function PublicNavbar() {
 
   const navLinks = [
     { name: t('navPublicHome'), href: '/' },
-    { name: t('navPublicRates'), href: '/market-rates', icon: <TrendingUp className="w-4 h-4 text-canopy" /> },
-    { name: t('navPublicSeeds'), href: '/seeds', icon: <Package className="w-4 h-4 text-amberwarm" /> },
+    { name: t('navPublicRates'), href: '/market-rates' },
+    { name: t('navPublicSeeds'), href: '/seeds' },
     { name: t('navPublicServices'), href: '/services' },
     { name: t('navPublicAbout'), href: '/about' },
     { name: t('navPublicContact'), href: '/contact' },
@@ -38,14 +32,17 @@ export function PublicNavbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-botanical-line transition-all shadow-xs overflow-x-clip">
+    <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-botanical-line transition-colors shadow-xs overflow-x-clip">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between gap-3 h-20">
           {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-2.5 group shrink-0 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-forest via-canopy-deep to-canopy flex items-center justify-center text-white shadow-md shadow-forest/20 group-hover:scale-105 transition-transform duration-200 shrink-0">
-              <Sprout className="w-5 h-5 text-amberwarm" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/logo.png"
+              alt="Sri Siva Sai Seeds"
+              className="w-10 h-10 rounded-xl object-cover bg-white p-0.5 border border-botanical-line shrink-0"
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="font-display text-lg font-bold tracking-tight text-forest whitespace-nowrap">
@@ -77,7 +74,6 @@ export function PublicNavbar() {
                       : 'text-botanical-muted hover:text-forest hover:bg-canvas'
                   )}
                 >
-                  {link.icon}
                   {link.name}
                 </Link>
               );
@@ -174,7 +170,6 @@ export function PublicNavbar() {
                       : 'text-botanical-muted hover:text-forest hover:bg-canvas'
                   )}
                 >
-                  {link.icon || <Compass className="w-4 h-4 text-botanical-faint" />}
                   {link.name}
                 </Link>
               );

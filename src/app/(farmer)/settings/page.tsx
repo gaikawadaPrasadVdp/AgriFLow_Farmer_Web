@@ -258,17 +258,17 @@ export default function FarmerSettingsPage() {
           />
 
           <div className="grid grid-cols-2 gap-1.5 text-[11px] bg-canvas p-3 rounded-xl border border-botanical-line">
-            <span className={hasLen ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
-              {hasLen ? '✓' : '○'} 8+ characters
+            <span className={`inline-flex items-center gap-1.5 ${hasLen ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${hasLen ? 'bg-canopy' : 'bg-botanical-line'}`} /> 8+ characters
             </span>
-            <span className={hasLetter ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
-              {hasLetter ? '✓' : '○'} One letter
+            <span className={`inline-flex items-center gap-1.5 ${hasLetter ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${hasLetter ? 'bg-canopy' : 'bg-botanical-line'}`} /> One letter
             </span>
-            <span className={hasDigit ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
-              {hasDigit ? '✓' : '○'} One number
+            <span className={`inline-flex items-center gap-1.5 ${hasDigit ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${hasDigit ? 'bg-canopy' : 'bg-botanical-line'}`} /> One number
             </span>
-            <span className={passwordsMatch ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
-              {passwordsMatch ? '✓' : '○'} Passwords match
+            <span className={`inline-flex items-center gap-1.5 ${passwordsMatch ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${passwordsMatch ? 'bg-canopy' : 'bg-botanical-line'}`} /> Passwords match
             </span>
           </div>
 

@@ -215,7 +215,7 @@ export default function FarmerNotificationsPage() {
               <div
                 key={notif.id}
                 onClick={() => handleOpenNotification(notif)}
-                className={`p-5 rounded-2xl border transition-all flex items-start justify-between gap-4 cursor-pointer ${
+                className={`p-5 rounded-2xl border transition-colors flex items-start justify-between gap-4 cursor-pointer ${
                   notif.is_read
                     ? 'bg-white border-botanical-line hover:bg-canvas/50'
                     : 'bg-meadow/60 border-canopy/30 shadow-xs hover:bg-meadow'
@@ -227,7 +227,7 @@ export default function FarmerNotificationsPage() {
                     <div className="flex items-center gap-2">
                       <h4 className="text-sm font-bold text-forest">{notif.title}</h4>
                       {!notif.is_read && (
-                        <span className="w-2 h-2 rounded-full bg-canopy animate-pulse" />
+                        <span className="w-2 h-2 rounded-full bg-canopy" />
                       )}
                     </div>
                     <p className="text-xs text-botanical-ink/90 leading-relaxed">{notif.message}</p>

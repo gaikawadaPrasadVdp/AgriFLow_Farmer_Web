@@ -144,11 +144,11 @@ export default function SeedsCatalogPage() {
                 return (
                   <Card key={seed.id} className="flex flex-col justify-between hover:border-canopy/50 transition-all">
                     <div className="space-y-4">
-                      {/* Seed Header Badge */}
-                      <div className="flex items-start justify-between">
-                        <div className="w-12 h-12 rounded-2xl bg-meadow text-canopy-deep flex items-center justify-center font-bold">
-                          <Package className="w-6 h-6" />
-                        </div>
+                      {/* Seed Crop Label & Stock */}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-botanical-muted">
+                          {seed.crop_type || 'Certified Seed'}
+                        </span>
                         <Badge variant={inStock ? 'success' : 'neutral'} size="sm">
                           {inStock ? t('seedsPublicInStockBadge', { qty: seed.stock_kg }) : t('seedsPublicOutOfStock')}
                         </Badge>

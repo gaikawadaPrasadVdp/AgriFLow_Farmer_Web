@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { authService } from '@/services';
 import { Card, Input, Button, Alert } from '@/components/ui';
-import { Sprout, Phone, Lock, KeyRound, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { Phone, Lock, KeyRound, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { normalizeIndianPhone, parseApiError } from '@/lib/utils';
 import { validateIndianMobileMessage, isValidIndianMobile } from '@/lib/validations';
 import { useLocale, type LocaleCode } from '@/context/LocaleContext';
@@ -95,18 +95,18 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="min-h-screen bg-forest text-white flex flex-col justify-between p-4 sm:p-6 lg:p-8 relative overflow-hidden">
-      <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-canopy/20 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-amberwarm/10 blur-3xl pointer-events-none" />
-
       {/* Top Navbar Brand */}
       <div className="max-w-7xl w-full mx-auto flex items-center justify-between relative z-10">
         <Link href="/" className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-xl bg-canopy flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
-            <Sprout className="w-5 h-5" aria-hidden="true" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/logo.png"
+            alt="Sri Siva Sai Seeds"
+            className="w-10 h-10 rounded-xl object-cover bg-white p-0.5 shrink-0"
+          />
           <div>
             <span className="font-display text-xl font-bold text-white tracking-tight">
-              Agri<span className="text-amberwarm">Flow</span>
+              {t('brandName')}
             </span>
           </div>
         </Link>
@@ -247,17 +247,17 @@ export default function ForgotPasswordPage() {
               />
 
               <div className="grid grid-cols-2 gap-1.5 text-[11px] bg-canvas p-3 rounded-xl border border-botanical-line">
-                <span className={hasLen ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
-                  {hasLen ? '✓' : '○'} 8+ characters
+                <span className={`inline-flex items-center gap-1.5 ${hasLen ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${hasLen ? 'bg-canopy' : 'bg-botanical-line'}`} /> 8+ characters
                 </span>
-                <span className={hasLetter ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
-                  {hasLetter ? '✓' : '○'} One letter
+                <span className={`inline-flex items-center gap-1.5 ${hasLetter ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${hasLetter ? 'bg-canopy' : 'bg-botanical-line'}`} /> One letter
                 </span>
-                <span className={hasDigit ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
-                  {hasDigit ? '✓' : '○'} One number
+                <span className={`inline-flex items-center gap-1.5 ${hasDigit ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${hasDigit ? 'bg-canopy' : 'bg-botanical-line'}`} /> One number
                 </span>
-                <span className={passwordsMatch ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}>
-                  {passwordsMatch ? '✓' : '○'} Passwords match
+                <span className={`inline-flex items-center gap-1.5 ${passwordsMatch ? 'text-canopy-deep font-bold' : 'text-botanical-muted'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${passwordsMatch ? 'bg-canopy' : 'bg-botanical-line'}`} /> Passwords match
                 </span>
               </div>
 

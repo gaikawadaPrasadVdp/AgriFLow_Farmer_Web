@@ -17,11 +17,8 @@ import {
   Award,
   ChevronRight,
   ArrowRight,
-  Sparkles,
-  Users,
   CheckCircle2,
   PhoneCall,
-  Search,
   Coins,
   MapPin,
 } from 'lucide-react';
@@ -67,19 +64,14 @@ export default function HomePage() {
       <MarketRateTicker rates={marketRates} />
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-forest via-forest-soft to-forest text-white pt-12 pb-24 lg:pt-20 lg:pb-32">
-        {/* Background Glows */}
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-canopy/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-1/3 right-10 w-80 h-80 bg-amberwarm/15 rounded-full blur-3xl pointer-events-none" />
-
+      <section className="relative bg-forest text-white pt-12 pb-24 lg:pt-20 lg:pb-32">
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             {/* Left Headline */}
             <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-canopy/20 border border-canopy-light/30 text-canopy-light text-xs font-semibold">
-                <Sparkles className="w-3.5 h-3.5 text-amberwarm" />
-                <span>{t('brandName')} • {t('brandSub')}</span>
-              </div>
+              <p className="text-xs font-semibold text-canopy-light tracking-wide">
+                {t('brandName')} • {t('brandSub')}
+              </p>
 
               <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-tight">
                 {t('heroHeadline')}
@@ -96,28 +88,18 @@ export default function HomePage() {
                     variant="harvest"
                     size="lg"
                     rightIcon={<ArrowRight className="w-5 h-5" />}
-                    className="shadow-lg shadow-amberwarm/20 font-bold"
+                    className="shadow-lg shadow-black/20 font-bold"
                   >
                     {t('loginBtn')}
                   </Button>
                 </Link>
                 <Link href="/seeds">
                   <Button
-                    variant="outline"
+                    variant="outlineDark"
                     size="lg"
-                    className="border-canopy-light/40 bg-forest-soft/80 text-white hover:bg-canopy-deep hover:text-white"
+                    className="border-canopy-light/40 bg-forest-soft/80 hover:bg-canopy-deep"
                   >
-                    Farmer Sign In
-                  </Button>
-                </Link>
-                <Link href="/market-rates">
-                  <Button
-                    variant="ghost"
-                    size="lg"
-                    leftIcon={<TrendingUp className="w-5 h-5 text-canopy-light" />}
-                    className="text-meadow hover:text-white hover:bg-canopy/20"
-                  >
-                    View Live Mandi Rates
+                    {t('exploreSeedsBtn')}
                   </Button>
                 </Link>
               </div>
@@ -167,9 +149,9 @@ export default function HomePage() {
                       <p className="text-xs text-meadow/70">Today&apos;s prevailing crop rates (per kg)</p>
                     </div>
                   </div>
-                  <Badge variant="success" size="sm">
-                    LIVE
-                  </Badge>
+                  <span className="font-mono text-xs font-semibold text-canopy-light">
+                    Today
+                  </span>
                 </div>
 
                 {/* Rates List */}
@@ -215,7 +197,7 @@ export default function HomePage() {
 
                 <div className="pt-2">
                   <Link href="/market-rates">
-                    <Button variant="secondary" size="md" className="w-full bg-forest hover:bg-canopy-deep text-white border-canopy/40">
+                    <Button variant="outlineDark" size="md" className="w-full bg-forest border-canopy/40 hover:bg-canopy-deep">
                       Explore All Mandi Prices
                     </Button>
                   </Link>
@@ -336,10 +318,10 @@ export default function HomePage() {
               seeds.slice(0, 3).map((seed) => (
                 <Card key={seed.id} className="flex flex-col justify-between hover:border-canopy/50">
                   <div className="space-y-3">
-                    <div className="flex items-start justify-between">
-                      <div className="w-10 h-10 rounded-xl bg-meadow text-canopy-deep flex items-center justify-center font-bold text-sm">
-                        <Package className="w-5 h-5" />
-                      </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-botanical-muted">
+                        {seed.crop_type ? tCrop(seed.crop_type) : 'Certified Seed'}
+                      </span>
                       <Badge variant="success" size="sm">
                         In Stock: {seed.stock_kg} kg
                       </Badge>
@@ -405,7 +387,7 @@ export default function HomePage() {
 
               <div className="pt-4">
                 <Link href="/about">
-                  <Button variant="outline" size="md" className="border-canopy-light/40 text-white hover:bg-forest-soft">
+                  <Button variant="outlineDark" size="md" className="border-canopy-light/40 hover:bg-forest-soft">
                     Read Company Story
                   </Button>
                 </Link>
@@ -458,11 +440,7 @@ export default function HomePage() {
               </Button>
             </Link>
             <Link href="/login">
-              <Button
-                variant="outline"
-                size="lg"
-                className="border-white/30 text-white hover:bg-white/10 hover:text-white"
-              >
+              <Button variant="outlineDark" size="lg">
                 Sign In to Existing Account
               </Button>
             </Link>

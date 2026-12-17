@@ -323,8 +323,6 @@ export default function FarmerDashboardPage() {
 
       {/* Weather Advisory + Greeting Hero Card (matches home_screen.dart dark canopy gradient) */}
       <div className="rounded-3xl bg-gradient-to-br from-[#1B4D3E] via-[#15302A] to-[#12382D] text-white p-6 sm:p-8 shadow-xl relative overflow-hidden border border-canopy/30">
-        <div className="absolute -right-12 -top-12 w-72 h-72 rounded-full bg-canopy-light/10 blur-3xl pointer-events-none" />
-
         <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-7 space-y-2">
             <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-canopy-light text-xs font-bold border border-white/15">

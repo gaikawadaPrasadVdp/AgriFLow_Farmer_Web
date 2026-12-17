@@ -33,6 +33,37 @@ export function getCropAssetPath(nameOrType?: string | null, preferSeedImage = f
   return preferSeedImage ? '/images/paddy-seeds.jpg' : '/images/cotton.png';
 }
 
+export function resolveSafeAssetUrl(
+  rawUrl?: string | null,
+  fallbackName?: string | null,
+  preferSeedImage = false
+): string {
+  const fallback = getCropAssetPath(fallbackName, preferSeedImage);
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return fallback;
+  // Reject malformed URLs where a data URI was appended onto an HTTP storage prefix
+  if (/^https?:\/\//i.test(trimmed) && trimmed.includes('data:')) {
+    return fallback;
+  }
+  // Reject expired pre-signed S3 links
+  const amzDateMatch = trimmed.match(/X-Amz-Date=(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/i);
+  const amzExpMatch = trimmed.match(/X-Amz-Expires=(\d+)/i);
+  if (amzDateMatch && amzExpMatch) {
+    const issuedMs = Date.UTC(
+      Number(amzDateMatch[1]),
+      Number(amzDateMatch[2]) - 1,
+      Number(amzDateMatch[3]),
+      Number(amzDateMatch[4]),
+      Number(amzDateMatch[5]),
+      Number(amzDateMatch[6])
+    );
+    if (Date.now() > issuedMs + Number(amzExpMatch[1]) * 1000) {
+      return fallback;
+    }
+  }
+  return trimmed;
+}
+
 export function formatQuintals(kg?: number | string | null): string {
   const val = Number(kg || 0);
   if (!Number.isFinite(val)) return '0 Qtl';

@@ -135,10 +135,6 @@ function FarmerLoginForm() {
 
   return (
     <div className="min-h-screen bg-forest text-white flex flex-col justify-between p-4 sm:p-6 lg:p-8 relative overflow-hidden">
-      {/* Subtle Botanical Glow */}
-      <div className="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-canopy/20 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-40 -left-40 w-96 h-96 rounded-full bg-amberwarm/10 blur-3xl pointer-events-none" />
-
       {/* Top Navbar Brand */}
       <div className="max-w-6xl w-full mx-auto flex items-center justify-between relative z-10">
         <Link href="/" className="flex items-center gap-3 group">

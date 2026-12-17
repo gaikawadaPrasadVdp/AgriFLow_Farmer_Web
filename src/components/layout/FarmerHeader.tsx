@@ -67,7 +67,7 @@ export function FarmerHeader({ onOpenMobile }: { onOpenMobile: () => void }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="font-display text-lg sm:text-xl font-bold text-forest truncate">
-              {t(getTimeGreetingKey())}, {firstName} 🌾
+              {t(getTimeGreetingKey())}, {firstName}
             </h1>
             <Tooltip content={t('verifiedFarmerTooltip')}>
               <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-bold bg-meadow text-canopy-deep px-2.5 py-0.5 rounded-full border border-botanical-line cursor-default">

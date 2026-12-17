@@ -64,7 +64,7 @@ export default function AboutPage() {
                 </div>
 
                 <div className="flex gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0 font-bold">
+                  <div className="w-10 h-10 rounded-xl bg-meadow text-canopy-deep flex items-center justify-center shrink-0 font-bold">
                     <Leaf className="w-5 h-5" />
                   </div>
                   <div>

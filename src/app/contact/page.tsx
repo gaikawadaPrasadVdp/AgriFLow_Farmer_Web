@@ -112,7 +112,7 @@ export default function ContactPage() {
                 </Card>
 
                 <Card className="p-5 flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-meadow text-canopy-deep flex items-center justify-center shrink-0">
                     <MapPin className="w-6 h-6" />
                   </div>
                   <div>

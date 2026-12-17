@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Sprout, Phone, Mail, MapPin, ShieldCheck, Award, HeartHandshake, ArrowUpRight } from 'lucide-react';
+import { Phone, Mail, MapPin, ShieldCheck, Award, HeartHandshake, ArrowUpRight } from 'lucide-react';
 import { useLocale } from '@/context/LocaleContext';
 
 export function PublicFooter() {
@@ -52,9 +52,12 @@ export function PublicFooter() {
           {/* Company Info */}
           <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-canopy-deep to-canopy flex items-center justify-center text-amberwarm shadow-md border border-canopy-light/30">
-                <Sprout className="w-5 h-5" />
-              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/logo.png"
+                alt="Sri Siva Sai Seeds"
+                className="w-10 h-10 rounded-xl object-cover bg-white p-0.5 shrink-0"
+              />
               <div>
                 <span className="font-display text-xl font-bold tracking-tight text-white">
                   {t('brandName')}
@@ -171,7 +174,7 @@ export function PublicFooter() {
                 <div className="mt-4 p-3 rounded-xl bg-forest-soft border border-canopy/30 text-xs text-meadow/75">
                   <span className="font-semibold text-white block mb-1">{t('footerBackendConn')}</span>
                   <span className="text-canopy-light flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-canopy-light animate-pulse" />
+                    <span className="w-2 h-2 rounded-full bg-canopy-light" />
                     {t('footerLiveApi')}
                   </span>
                 </div>

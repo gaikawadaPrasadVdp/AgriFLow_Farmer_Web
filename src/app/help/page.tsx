@@ -12,8 +12,8 @@ export default function HelpFaqPage() {
 
   const faqs = [
     {
-      q: 'How do I register as a farmer on AgriFlow?',
-      a: 'Click "Register as Farmer" at the top of the page. Enter your full name, 10-digit mobile number, and password. You will receive an SMS verification code (OTP) to verify your phone number. Once verified, your registration is submitted and your regional manager or administrator approves your account before your first sign in.',
+      q: 'How do I activate my Farmer Portal account?',
+      a: 'Farmer accounts are provisioned by your regional Sri Siva Sai Seeds Admin office. Contact our Kurnool helpline (+91 9502662924 / 1800-425-7890) or submit a request via the Contact page, and once activated you can sign in immediately with your registered 10-digit mobile number and password.',
     },
     {
       q: 'How can I buy certified seeds?',
@@ -109,7 +109,7 @@ export default function HelpFaqPage() {
                 </Button>
               </a>
               <Link href="/contact">
-                <Button variant="outline" size="md" className="border-canopy-light/40 text-white hover:bg-forest-soft">
+                <Button variant="outlineDark" size="md" className="border-canopy-light/40 hover:bg-forest-soft">
                   Submit Online Inquiry
                 </Button>
               </Link>
